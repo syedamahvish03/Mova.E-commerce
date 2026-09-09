@@ -1,0 +1,181 @@
+@import url("https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,500;0,600;1,300;1,400;1,500&family=Jost:ital,wght@0,300;0,400;0,500;1,300;1,400&display=swap");
+@import "tailwindcss";
+
+@theme {
+  /* ——— MOVA material world · warm luxury neutrals ——— */
+  --color-ivory: #f7f2e9;
+  --color-parchment: #fbf8f1;
+  --color-cream: #f1e9db;
+  --color-sand: #e9dfcc;
+  --color-stone: #d9ccb6;
+  --color-taupe: #b7a68e;
+  --color-clay: #9c8768;
+  --color-bronze: #8a7354;
+  --color-cocoa: #6e5b48;
+  --color-espresso: #3e3229;
+  --color-bark: #2e2620;
+  --color-ink: #201a15;
+  --color-line: #e3d9c6;
+  --color-linedark: #cfc2a9;
+
+  /* ——— Typography ——— */
+  --font-display: "Cormorant Garamond", "Times New Roman", Georgia, serif;
+  --font-sans: "Jost", "Avenir Next", "Helvetica Neue", system-ui, sans-serif;
+
+  --tracking-luxe: 0.24em;
+  --tracking-label: 0.18em;
+}
+
+/* ——— Base ——— */
+html {
+  scroll-behavior: smooth;
+}
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+}
+
+body {
+  @apply bg-ivory text-espresso font-sans antialiased;
+  font-feature-settings: "liga", "kern";
+  text-rendering: optimizeLegibility;
+}
+
+::selection {
+  background: #d9ccb6;
+  color: #2e2620;
+}
+
+:focus-visible {
+  outline: 1.5px solid #8a7354;
+  outline-offset: 3px;
+  border-radius: 1px;
+}
+
+/* ——— Typographic utilities ——— */
+.label-caps {
+  @apply font-sans text-[11px] font-medium uppercase;
+  letter-spacing: var(--tracking-label);
+}
+
+.label-luxe {
+  @apply font-sans text-[11px] font-medium uppercase;
+  letter-spacing: var(--tracking-luxe);
+}
+
+.serif {
+  font-family: var(--font-display);
+}
+
+/* ——— Material utilities ——— */
+.hairline {
+  @apply border-line;
+}
+
+.img-warm {
+  filter: saturate(0.94) sepia(0.05) contrast(1.015);
+}
+
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+.thin-scroll::-webkit-scrollbar {
+  height: 3px;
+  width: 3px;
+}
+.thin-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+.thin-scroll::-webkit-scrollbar-thumb {
+  background: #cfc2a9;
+}
+
+/* ——— Editorial prose (MOVA Journal) ——— */
+.prose-mova {
+  @apply font-sans text-[15px] leading-[1.9] font-light text-espresso/90;
+}
+.prose-mova p {
+  @apply mb-6;
+}
+.prose-mova h3 {
+  font-family: var(--font-display);
+  font-size: 26px;
+  line-height: 1.15;
+  color: var(--color-espresso);
+  margin-top: 3rem;
+  margin-bottom: 1rem;
+  font-weight: 500;
+}
+.prose-mova em {
+  font-family: var(--font-display);
+  font-style: italic;
+  font-size: 1.12em;
+}
+.drop-cap::first-letter {
+  font-family: var(--font-display);
+  font-weight: 500;
+  float: left;
+  font-size: 4.6em;
+  line-height: 0.82;
+  padding-right: 0.12em;
+  padding-top: 0.06em;
+  color: #3e3229;
+}
+
+/* ——— Motion helpers ——— */
+@keyframes shimmer {
+  0% {
+    background-position: -450px 0;
+  }
+  100% {
+    background-position: 450px 0;
+  }
+}
+.skeleton {
+  background: linear-gradient(90deg, #ede4d2 0%, #f4eee0 40%, #ede4d2 80%);
+  background-size: 900px 100%;
+  animation: shimmer 1.6s infinite linear;
+}
+
+@keyframes fadeUp {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+.anim-fade-up {
+  animation: fadeUp 0.7s cubic-bezier(0.22, 0.61, 0.36, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skeleton {
+    animation: none;
+  }
+  .anim-fade-up {
+    animation-duration: 0.01ms;
+  }
+}
+
+/* ——— Inputs ——— */
+.field {
+  @apply w-full border border-linedark bg-parchment px-4 py-3 text-[14px] font-light text-espresso placeholder:text-espresso/35;
+  transition: border-color 0.25s ease, background-color 0.25s ease;
+}
+.field:focus {
+  outline: none;
+  border-color: #8a7354;
+  background-color: #fbf8f1;
+}
+.field-error {
+  border-color: #9a4b3a;
+}

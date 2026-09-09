@@ -1,0 +1,145 @@
+import { useState } from "react";
+import { useNavigate } from "react-router-dom";
+import { useCatalogStore } from "@/store/catalogStore";
+import { useAdmin } from "@/store/AdminContext";
+import { useShop } from "@/store/ShopContext";
+import { AdminField, ConfirmDialog, PageHeader, SectionCard } from "@/components/admin/ui";
+import { IconSignOut } from "@/components/ui/icons";
+
+/* ————— Atelier settings — house values & future integrations. ————— */
+
+const INTEGRATIONS = [
+  { name: "Supabase Authentication", note: "Admin roles & session security", status: "Planned · Phase 2" },
+  { name: "Supabase PostgreSQL", note: "Product, collection & order records", status: "Planned · Phase 2" },
+  { name: "Supabase Storage", note: "Product photography at full resolution", status: "Planned · Phase 2" },
+  { name: "Payment provider", note: "Settlement & refunds", status: "Planned · Phase 2" },
+];
+
+export function SettingsPage() {
+  const settings = useCatalogStore((s) => s.settings);
+  const updateSettings = useCatalogStore((s) => s.updateSettings);
+  const resetDemoData = useCatalogStore((s) => s.resetDemoData);
+  const { admin, signOut } = useAdmin();
+  const { pushToast } = useShop();
+  const navigate = useNavigate();
+
+  const [form, setForm] = useState({
+    freeShippingOver: String(settings.freeShippingOver),
+    autoLowStockAt: String(settings.autoLowStockAt),
+    atelierEmail: settings.atelierEmail,
+  });
+  const [confirmReset, setConfirmReset] = useState(false);
+
+  const save = () => {
+    const over = parseInt(form.freeShippingOver, 10) || 0;
+    const low = parseInt(form.autoLowStockAt, 10) || 1;
+    updateSettings({
+      freeShippingOver: over,
+      autoLowStockAt: low,
+      atelierEmail: form.atelierEmail.trim() || settings.atelierEmail,
+    });
+    pushToast("House settings saved", undefined, "neutral");
+  };
+
+  const doReset = () => {
+    resetDemoData();
+    setConfirmReset(false);
+    pushToast("Demo data restored", "The catalogue is back to its seed state", "neutral");
+  };
+
+  return (
+    <div className="space-y-8">
+      <PageHeader label="Atelier · House" title="Settings" />
+
+      <div className="grid gap-8 lg:grid-cols-2">
+        <div className="space-y-8">
+          <SectionCard title="House values" hint="Defaults used across the storefront.">
+            <div className="space-y-5">
+              <AdminField
+                label="Complimentary delivery over (€)"
+                type="number"
+                value={form.freeShippingOver}
+                onChange={(v) => setForm({ ...form, freeShippingOver: v })}
+                hint="The storefront shows free delivery above this amount."
+              />
+              <AdminField
+                label="Low-stock threshold (pairs)"
+                type="number"
+                value={form.autoLowStockAt}
+                onChange={(v) => setForm({ ...form, autoLowStockAt: v })}
+                hint="Totals at or below this count read as low stock."
+              />
+              <AdminField
+                label="Atelier email"
+                value={form.atelierEmail}
+                onChange={(v) => setForm({ ...form, atelierEmail: v })}
+              />
+              <button
+                onClick={save}
+                className="bg-espresso px-8 py-4 text-[10.5px] font-medium uppercase tracking-[0.22em] text-ivory transition-colors hover:bg-bark"
+              >
+                Save settings
+              </button>
+            </div>
+          </SectionCard>
+
+          <SectionCard title="Session" hint="The atelier administrator.">
+            <p className="text-[13.5px] font-light text-espresso/75">
+              Signed in as <span className="text-espresso">{admin?.email}</span>
+            </p>
+            <button
+              onClick={() => {
+                signOut();
+                navigate("/admin/login", { replace: true });
+              }}
+              className="mt-5 flex items-center gap-3 border border-linedark px-6 py-3.5 text-[10.5px] uppercase tracking-[0.2em] text-espresso transition-colors hover:border-espresso"
+            >
+              <IconSignOut className="h-3.5 w-3.5" /> Sign out of the atelier
+            </button>
+          </SectionCard>
+        </div>
+
+        <div className="space-y-8">
+          <SectionCard title="Phase 2 integrations" hint="Frontend structures are ready; services connect next.">
+            <ul className="space-y-3">
+              {INTEGRATIONS.map((i) => (
+                <li key={i.name} className="flex items-center justify-between gap-4 border border-line bg-parchment/50 px-4 py-3.5">
+                  <div>
+                    <p className="text-[13px] font-light text-espresso">{i.name}</p>
+                    <p className="text-[11px] font-light text-espresso/45">{i.note}</p>
+                  </div>
+                  <span className="shrink-0 border border-linedark px-2.5 py-1 text-[9px] uppercase tracking-[0.16em] text-espresso/55">
+                    {i.status}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </SectionCard>
+
+          <SectionCard title="Danger zone">
+            <p className="text-[12.5px] font-light leading-relaxed text-espresso/60">
+              Restore the demo catalogue to its seed state — removes atelier
+              edits, drafts and status changes created during this session.
+            </p>
+            <button
+              onClick={() => setConfirmReset(true)}
+              className="mt-4 border border-[#9a4b3a]/40 px-6 py-3.5 text-[10.5px] uppercase tracking-[0.2em] text-[#8a4030] transition-colors hover:border-[#9a4b3a]"
+            >
+              Reset demo data
+            </button>
+          </SectionCard>
+        </div>
+      </div>
+
+      <ConfirmDialog
+        open={confirmReset}
+        title="Restore the demo catalogue?"
+        body="All atelier edits — new pieces, price changes, status updates, removed products — will return to the original seed state."
+        confirmLabel="Restore demo data"
+        danger
+        onConfirm={doReset}
+        onCancel={() => setConfirmReset(false)}
+      />
+    </div>
+  );
+}

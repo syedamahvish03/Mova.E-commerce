@@ -1,0 +1,372 @@
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
+import type { BagItem, Order, Product, UserProfile } from "../lib/types";
+import { getProductById } from "../lib/data/products";
+import { MOCK_ORDERS, MOCK_USER } from "../lib/data/mockClient";
+
+/* ————————————————————————————————————————————————
+   MOVA · client store
+   All state here maps 1:1 onto future API resources
+   (bag, wishlist, orders, profile). Persistence is local
+   for Phase 1 and will be replaced by server sync.
+   ———————————————————————————————————————————————— */
+
+export interface Toast {
+  id: string;
+  message: string;
+  hint?: string;
+  kind: "success" | "neutral";
+}
+
+interface PersistedState {
+  bag: BagItem[];
+  wishlist: string[];
+  savedForLater: string[];
+  recentlyViewed: string[];
+  orders: Order[];
+  profile: UserProfile;
+}
+
+interface Overlays {
+  searchOpen: boolean;
+  bagOpen: boolean;
+  curatorOpen: boolean;
+  menuOpen: boolean;
+}
+
+interface ShopContextValue extends PersistedState {
+  toasts: Toast[];
+  overlays: Overlays;
+  setOverlay: (key: keyof Overlays, open: boolean) => void;
+  addToBag: (productId: string, colorId: string, size: string, qty?: number) => void;
+  updateBagQty: (key: string, qty: number) => void;
+  removeFromBag: (key: string) => void;
+  moveBagToWishlist: (key: string) => void;
+  moveWishlistToBag: (productId: string, size: string, colorId: string) => void;
+  toggleWishlist: (productId: string) => void;
+  saveForLater: (key: string) => void;
+  moveSavedToBag: (productId: string, size: string, colorId: string) => void;
+  removeSaved: (productId: string) => void;
+  clearBag: () => void;
+  isWishlisted: (id: string) => boolean;
+  touchRecentlyViewed: (id: string) => void;
+  placeOrder: (order: Order) => void;
+  updateProfile: (patch: Partial<UserProfile>) => void;
+  pushToast: (message: string, hint?: string, kind?: Toast["kind"]) => void;
+  dismissToast: (id: string) => void;
+  bagCount: number;
+  bagSubtotal: number;
+  wishlistCount: number;
+}
+
+const ShopContext = createContext<ShopContextValue | null>(null);
+
+const STORAGE_KEY = "mova-state-v1";
+
+const loadState = (): PersistedState => {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw) as PersistedState;
+      return {
+        bag: parsed.bag ?? [],
+        wishlist: parsed.wishlist ?? [],
+        savedForLater: parsed.savedForLater ?? [],
+        recentlyViewed: parsed.recentlyViewed ?? [],
+        orders: parsed.orders ?? MOCK_ORDERS,
+        profile: { ...MOCK_USER, ...parsed.profile },
+      };
+    }
+  } catch {
+    /* fresh state */
+  }
+  return {
+    bag: [],
+    wishlist: [],
+    savedForLater: [],
+    recentlyViewed: [],
+    orders: MOCK_ORDERS,
+    profile: MOCK_USER,
+  };
+};
+
+export function ShopProvider({ children }: { children: ReactNode }) {
+  const [state, setState] = useState<PersistedState>(loadState);
+  const [toasts, setToasts] = useState<Toast[]>([]);
+  const [overlays, setOverlays] = useState<Overlays>({
+    searchOpen: false,
+    bagOpen: false,
+    curatorOpen: false,
+    menuOpen: false,
+  });
+  const toastId = useRef(0);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    } catch {
+      /* storage unavailable */
+    }
+  }, [state]);
+
+  const setOverlay = useCallback((key: keyof Overlays, open: boolean) => {
+    setOverlays((o) => ({ ...o, [key]: open }));
+  }, []);
+
+  const pushToast = useCallback(
+    (message: string, hint?: string, kind: Toast["kind"] = "success") => {
+      const id = `t${++toastId.current}`;
+      setToasts((t) => [...t, { id, message, hint, kind }]);
+      window.setTimeout(() => {
+        setToasts((t) => t.filter((x) => x.id !== id));
+      }, 3400);
+    },
+    []
+  );
+
+  const dismissToast = useCallback((id: string) => {
+    setToasts((t) => t.filter((x) => x.id !== id));
+  }, []);
+
+  /* ——— Bag ——— */
+
+  const addToBag = useCallback(
+    (productId: string, colorId: string, size: string, qty = 1) => {
+      const product = getProductById(productId);
+      if (!product) return;
+      const key = `${productId}|${colorId}|${size}`;
+      setState((s) => {
+        const existing = s.bag.find((i) => i.key === key);
+        const bag = existing
+          ? s.bag.map((i) =>
+              i.key === key ? { ...i, qty: Math.min(i.qty + qty, 5) } : i
+            )
+          : [...s.bag, { key, productId, colorId, size, qty }];
+        return { ...s, bag };
+      });
+      pushToast(
+        "Added to your bag",
+        `${product.name} · size ${size}`,
+        "success"
+      );
+    },
+    [pushToast]
+  );
+
+  const updateBagQty = useCallback((key: string, qty: number) => {
+    setState((s) => ({
+      ...s,
+      bag:
+        qty <= 0
+          ? s.bag.filter((i) => i.key !== key)
+          : s.bag.map((i) => (i.key === key ? { ...i, qty } : i)),
+    }));
+  }, []);
+
+  const removeFromBag = useCallback((key: string) => {
+    setState((s) => ({ ...s, bag: s.bag.filter((i) => i.key !== key) }));
+  }, []);
+
+  const moveBagToWishlist = useCallback(
+    (key: string) => {
+      setState((s) => {
+        const item = s.bag.find((i) => i.key === key);
+        if (!item) return s;
+        return {
+          ...s,
+          bag: s.bag.filter((i) => i.key !== key),
+          wishlist: s.wishlist.includes(item.productId)
+            ? s.wishlist
+            : [...s.wishlist, item.productId],
+        };
+      });
+      pushToast("Saved to your collection", undefined, "neutral");
+    },
+    [pushToast]
+  );
+
+  const saveForLater = useCallback(
+    (key: string) => {
+      setState((s) => {
+        const item = s.bag.find((i) => i.key === key);
+        if (!item) return s;
+        return {
+          ...s,
+          bag: s.bag.filter((i) => i.key !== key),
+          savedForLater: s.savedForLater.includes(item.productId)
+            ? s.savedForLater
+            : [...s.savedForLater, item.productId],
+        };
+      });
+      pushToast("Saved for later", undefined, "neutral");
+    },
+    [pushToast]
+  );
+
+  const moveSavedToBag = useCallback(
+    (productId: string, size: string, colorId: string) => {
+      const product = getProductById(productId);
+      if (!product) return;
+      const key = `${productId}|${colorId}|${size}`;
+      setState((s) => {
+        const existing = s.bag.find((i) => i.key === key);
+        return {
+          ...s,
+          savedForLater: s.savedForLater.filter((id) => id !== productId),
+          bag: existing
+            ? s.bag.map((i) =>
+                i.key === key ? { ...i, qty: Math.min(i.qty + 1, 5) } : i
+              )
+            : [...s.bag, { key, productId, colorId, size, qty: 1 }],
+        };
+      });
+      pushToast("Back in your bag", `${product.name} · size ${size}`);
+    },
+    [pushToast]
+  );
+
+  const removeSaved = useCallback((productId: string) => {
+    setState((s) => ({
+      ...s,
+      savedForLater: s.savedForLater.filter((id) => id !== productId),
+    }));
+  }, []);
+
+  const clearBag = useCallback(() => {
+    setState((s) => ({ ...s, bag: [] }));
+  }, []);
+
+  /* ——— Wishlist ——— */
+
+  const toggleWishlist = useCallback(
+    (productId: string) => {
+      const product = getProductById(productId);
+      setState((s) => {
+        const has = s.wishlist.includes(productId);
+        return {
+          ...s,
+          wishlist: has
+            ? s.wishlist.filter((id) => id !== productId)
+            : [...s.wishlist, productId],
+        };
+      });
+      if (product) {
+        const willAdd = !state.wishlist.includes(productId);
+        if (willAdd)
+          pushToast(
+            "Saved to your collection",
+            product.name,
+            "neutral"
+          );
+        else pushToast("Removed from your collection", product.name, "neutral");
+      }
+    },
+    [pushToast, state.wishlist]
+  );
+
+  const moveWishlistToBag = useCallback(
+    (productId: string, size: string, colorId: string) => {
+      const product = getProductById(productId);
+      if (!product) return;
+      const key = `${productId}|${colorId}|${size}`;
+      setState((s) => {
+        const existing = s.bag.find((i) => i.key === key);
+        return {
+          ...s,
+          wishlist: s.wishlist.filter((id) => id !== productId),
+          bag: existing
+            ? s.bag.map((i) =>
+                i.key === key ? { ...i, qty: Math.min(i.qty + 1, 5) } : i
+              )
+            : [...s.bag, { key, productId, colorId, size, qty: 1 }],
+        };
+      });
+      pushToast("Moved to your bag", `${product.name} · size ${size}`);
+    },
+    [pushToast]
+  );
+
+  const isWishlisted = useCallback(
+    (id: string) => state.wishlist.includes(id),
+    [state.wishlist]
+  );
+
+  /* ——— Discovery ——— */
+
+  const touchRecentlyViewed = useCallback((id: string) => {
+    setState((s) => ({
+      ...s,
+      recentlyViewed: [id, ...s.recentlyViewed.filter((x) => x !== id)].slice(0, 8),
+    }));
+  }, []);
+
+  /* ——— Orders & profile ——— */
+
+  const placeOrder = useCallback((order: Order) => {
+    setState((s) => ({ ...s, orders: [order, ...s.orders], bag: [] }));
+  }, []);
+
+  const updateProfile = useCallback((patch: Partial<UserProfile>) => {
+    setState((s) => ({ ...s, profile: { ...s.profile, ...patch } }));
+  }, []);
+
+  const bagCount = useMemo(
+    () => state.bag.reduce((n, i) => n + i.qty, 0),
+    [state.bag]
+  );
+
+  const bagSubtotal = useMemo(
+    () =>
+      state.bag.reduce((sum, i) => {
+        const p = getProductById(i.productId);
+        return sum + (p ? p.price * i.qty : 0);
+      }, 0),
+    [state.bag]
+  );
+
+  const value: ShopContextValue = {
+    ...state,
+    toasts,
+    overlays,
+    setOverlay,
+    addToBag,
+    updateBagQty,
+    removeFromBag,
+    moveBagToWishlist,
+    moveWishlistToBag,
+    toggleWishlist,
+    saveForLater,
+    moveSavedToBag,
+    removeSaved,
+    clearBag,
+    isWishlisted,
+    touchRecentlyViewed,
+    placeOrder,
+    updateProfile,
+    pushToast,
+    dismissToast,
+    bagCount,
+    bagSubtotal,
+    wishlistCount: state.wishlist.length,
+  };
+
+  return <ShopContext.Provider value={value}>{children}</ShopContext.Provider>;
+}
+
+export function useShop(): ShopContextValue {
+  const ctx = useContext(ShopContext);
+  if (!ctx) throw new Error("useShop must be used inside ShopProvider");
+  return ctx;
+}
+
+export function useProduct(productId: string): Product | undefined {
+  return getProductById(productId);
+}
