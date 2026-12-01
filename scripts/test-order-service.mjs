@@ -167,7 +167,7 @@ test("cancelling an unshipped order restores stock; delivered COD orders are mar
     db,
     uid: "customer-1",
     email: "customer@example.test",
-    input: makeRequest(2),
+    body: makeRequest(2),
     idempotencyKey: "checkout-cancel-001",
   });
   await updateOrderStatus({ db, orderId: cancelled.id, status: "cancelled" });
@@ -178,7 +178,7 @@ test("cancelling an unshipped order restores stock; delivered COD orders are mar
     db,
     uid: "customer-2",
     email: "customer2@example.test",
-    input: makeRequest(1),
+    body: makeRequest(1),
     idempotencyKey: "checkout-deliver-001",
   });
   await updateOrderStatus({ db, orderId: delivered.id, status: "processing" });
