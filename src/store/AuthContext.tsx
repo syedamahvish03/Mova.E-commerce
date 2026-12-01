@@ -104,7 +104,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
     try {
       const profile = await createIdentity(input.email.trim(), input.password, input.firstName, input.lastName);
-      const { firebaseAuth } = await import("@/lib/firebase");
       if (firebaseAuth?.currentUser) void syncCustomerProfile(firebaseAuth.currentUser).catch(() => undefined);
       setUser(profile);
       updateProfile({ email: profile.email, firstName: profile.firstName, lastName: profile.lastName });
