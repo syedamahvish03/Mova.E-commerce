@@ -72,8 +72,11 @@ export function OrderTracking() {
     );
   }
 
-  const currentIdx = STEPS.findIndex((s) => s.id === order.status);
-  const progress = order.status === "delivered" ? 100 : (currentIdx / (STEPS.length - 1)) * 100;
+  const trackingStatus = order.status === "processing" ? "in-preparation" : order.status;
+  const isCancelled = trackingStatus === "cancelled";
+  const currentIdx = isCancelled ? -1 : STEPS.findIndex((s) => s.id === trackingStatus);
+  const activeStep = STEPS[Math.max(0, currentIdx)];
+  const progress = isCancelled ? 0 : trackingStatus === "delivered" ? 100 : Math.max(0, currentIdx / (STEPS.length - 1)) * 100;
 
   const reorder = () => {
     order.items.forEach((it) => {
@@ -139,9 +142,9 @@ export function OrderTracking() {
           <div>
             <p className="label-caps text-espresso/45">Journey · {order.number}</p>
             <p className="serif mt-2 text-xl text-espresso">
-              {STEPS[currentIdx].label}
+              {isCancelled ? "Order cancelled" : activeStep.label}
             </p>
-            <p className="mt-1 text-[12.5px] font-light text-espresso/55">{STEPS[currentIdx].note}</p>
+            <p className="mt-1 text-[12.5px] font-light text-espresso/55">{isCancelled ? "This order was cancelled by the atelier. If payment was collected, the team will contact you about the refund." : activeStep.note}</p>
           </div>
           <div className="flex items-center gap-3 border border-linedark bg-ivory px-5 py-3">
             <IconTruck className="h-4 w-4 text-espresso/55" />
