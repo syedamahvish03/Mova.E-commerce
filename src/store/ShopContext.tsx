@@ -12,8 +12,10 @@ import type { BagItem, Order, Product, UserProfile } from "../lib/types";
 import { getProductById } from "../lib/data/products";
 import { MOCK_ORDERS, MOCK_USER } from "../lib/data/mockClient";
 import {
+  readCustomerProfile,
   readCustomerRecords,
   replaceCustomerRecords,
+  saveCustomerProfile,
 } from "../lib/services/firebaseCustomerData";
 
 /* ————————————————————————————————————————————————
@@ -147,13 +149,20 @@ export function ShopProvider({ children }: { children: ReactNode }) {
       readCustomerRecords<BagItem>(accountId, "cart"),
       readCustomerRecords<{ productId: string }>(accountId, "wishlist"),
       readCustomerRecords<Order>(accountId, "orders"),
-    ]).then(([remoteBag, remoteWishlist, remoteOrders]) => {
+      readCustomerRecords<UserProfile["addresses"][number]>(accountId, "addresses"),
+      readCustomerProfile(accountId),
+    ]).then(([remoteBag, remoteWishlist, remoteOrders, remoteAddresses, remoteProfile]) => {
       if (!active) return;
       setState((current) => ({
         ...current,
         bag: remoteBag.map(({ id, ...item }) => ({ ...item, key: item.key || id }) as BagItem),
         wishlist: remoteWishlist.map((item) => item.productId || item.id),
         orders: remoteOrders.map(({ id, ...order }) => ({ ...order, id }) as Order),
+        profile: {
+          ...current.profile,
+          ...(remoteProfile ?? {}),
+          addresses: remoteAddresses.map(({ id, ...address }) => ({ ...address, id }) as UserProfile["addresses"][number]),
+        },
       }));
       setHydratedAccountId(accountId);
     }).catch(() => {
@@ -177,6 +186,7 @@ export function ShopProvider({ children }: { children: ReactNode }) {
     const uid = accountId;
     const bagSnapshot = state.bag.map((item) => ({ id: item.key, ...item }));
     const wishlistSnapshot = state.wishlist.map((productId) => ({ id: productId, productId }));
+    const addressSnapshot = state.profile.addresses.map((address) => ({ id: address.id, ...address }));
 
     cloudSyncQueue.current = cloudSyncQueue.current
       .catch(() => undefined)
@@ -185,6 +195,8 @@ export function ShopProvider({ children }: { children: ReactNode }) {
         await Promise.all([
           replaceCustomerRecords(uid, "cart", bagSnapshot),
           replaceCustomerRecords(uid, "wishlist", wishlistSnapshot),
+          replaceCustomerRecords(uid, "addresses", addressSnapshot),
+          saveCustomerProfile(uid, state.profile),
         ]);
       })
       .catch(() => {
