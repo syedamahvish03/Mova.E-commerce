@@ -12,6 +12,7 @@ import { ShopProvider } from "@/store/ShopContext";
 import { AuthProvider } from "@/store/AuthContext";
 import { AdminProvider, RequireAdmin } from "@/store/AdminContext";
 import { DeveloperProvider, RequireDeveloper } from "@/store/DeveloperContext";
+import { hydratePublicCatalogFromFirestore } from "@/store/catalogStore";
 import { MaintenanceAccess } from "@/pages/maintenance/MaintenanceAccess";
 import { MaintenanceDashboard } from "@/pages/maintenance/MaintenanceDashboard";
 import { Header } from "@/components/layout/Header";
@@ -44,6 +45,15 @@ import { AdminOrders } from "@/pages/admin/AdminOrders";
 import { CategoriesPage } from "@/pages/admin/CategoriesPage";
 import { CollectionsPage } from "@/pages/admin/CollectionsPage";
 import { SettingsPage } from "@/pages/admin/SettingsPage";
+
+function CatalogBootstrap() {
+  useEffect(() => {
+    void hydratePublicCatalogFromFirestore().catch((error) => {
+      console.error("[MOVA] Published catalogue could not be loaded from Firestore:", error);
+    });
+  }, []);
+  return null;
+}
 
 function ScrollToTop() {
   const { pathname } = useLocation();
@@ -138,6 +148,7 @@ export default function App() {
   return (
     <MotionConfig reducedMotion="user">
       <ShopProvider>
+        <CatalogBootstrap />
         <AuthProvider>
           <DeveloperProvider>
             <AdminProvider>
