@@ -124,8 +124,11 @@ function computeQuote(input, products, config) {
     if (!Number.isFinite(unitPriceCents) || unitPriceCents < 0) {
       throw new HttpError(409, "A product has an invalid catalogue price.");
     }
-    const stockKey = `${item.productId}::${item.size}`;
-    requestedStock.set(stockKey, (requestedStock.get(stockKey) ?? 0) + item.quantity);
+    const isMadeToOrder = product.madeToOrder === true || product.availability === "made-to-order";
+    if (!isMadeToOrder) {
+      const stockKey = `${item.productId}::${item.size}`;
+      requestedStock.set(stockKey, (requestedStock.get(stockKey) ?? 0) + item.quantity);
+    }
     const image = Array.isArray(product.images) ? String(product.images[0] ?? "") : "";
     const line = {
       productId: item.productId,
@@ -239,7 +242,9 @@ export async function createCashOnDeliveryOrder({ db, uid, email, body, idempote
 
     const stockUpdates = new Map();
     for (const item of input.items) {
-      const current = stockUpdates.get(item.productId) ?? { ...products.get(item.productId).inventory };
+      const product = products.get(item.productId);
+      if (product.madeToOrder === true || product.availability === "made-to-order") continue;
+      const current = stockUpdates.get(item.productId) ?? { ...(product.inventory ?? {}) };
       current[item.size] = Number(current[item.size] ?? 0) - item.quantity;
       stockUpdates.set(item.productId, current);
     }
@@ -327,7 +332,7 @@ export async function updateOrderStatus({ db, orderId, status, actorUid = "syste
       });
       for (const item of items) {
         const product = products.get(String(item.productId));
-        if (!product) continue;
+        if (!product || product.madeToOrder === true || product.availability === "made-to-order") continue;
         const inventory = stockUpdates.get(String(item.productId)) ?? { ...(product.inventory ?? {}) };
         const size = String(item.size);
         inventory[size] = Number(inventory[size] ?? 0) + Number(item.qty ?? item.quantity ?? 0);
