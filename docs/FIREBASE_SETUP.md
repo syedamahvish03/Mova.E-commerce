@@ -38,6 +38,22 @@ npm run seed:firestore -- --apply
 
 The script creates only missing documents. Existing Firestore documents are skipped and left unchanged. Products are seeded as **drafts with zero inventory**; the brand admin must enter verified stock before publishing them. This prevents sample catalogue data from being mistaken for real available stock.
 
+## 3. Assign staff roles securely
+
+Staff accounts must already exist in Firebase Authentication. Never add a public staff-registration flow and never let a browser set role claims.
+
+The repository includes a server-side utility that uses the private Admin SDK credential. It defaults to dry-run and keeps the roles separate:
+
+```bash
+npm run set:staff-claim -- developer developer@example.com
+npm run set:staff-claim -- developer developer@example.com --apply
+
+npm run set:staff-claim -- brandAdmin owner@example.com
+npm run set:staff-claim -- brandAdmin owner@example.com --apply
+```
+
+Replace the example addresses with the intended existing Firebase Auth accounts. The developer role is restricted to technical diagnostics; the brand-admin role controls products, prices, stock, collections, categories, and business settings. After assignment, the user must sign out and sign in again to refresh the ID token. Keep `FIREBASE_SERVICE_ACCOUNT_JSON` private and never paste it into chat or commit it.
+
 ## 3. Free-plan boundaries and safety
 
 - Keep the project on Spark. Do not add a billing account.
@@ -49,6 +65,6 @@ The script creates only missing documents. Existing Firestore documents are skip
 - Card numbers and CVC values must never be stored in Firestore or local storage. A hosted payment provider and verified webhook are required before real payments can be enabled.
 - The hidden developer maintenance role and brand-admin role must be assigned through trusted server-side custom claims. Public sign-up cannot grant staff permissions.
 
-## 4. Current deployment status
+## 5. Current deployment status
 
 Firebase client configuration is optional during development. Without `VITE_FIREBASE_*` values, MOVA continues to use its existing local seeded catalogue. Adding Firebase configuration enables the Firestore-backed catalogue and account data services. No Firebase project is created, no database is seeded, and no deployment is performed by this repository change.
