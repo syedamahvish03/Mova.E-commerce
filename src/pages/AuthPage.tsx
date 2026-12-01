@@ -108,8 +108,8 @@ export function AuthPage({ mode }: { mode: Mode }) {
     const res = await signIn(email, password);
     setBusy(false);
     if (!res.ok) {
-      setFieldErrors(res.errors ?? {});
-      if (!res.errors) setFormError("We couldn't sign you in. Please try again.");
+      setFieldErrors(Object.fromEntries(Object.entries(res.errors ?? {}).filter(([key]) => key !== "general")));
+      setFormError(res.errors?.general ?? (!res.errors ? "We couldn't sign you in. Please try again." : null));
       return;
     }
     afterSuccess(res.user!.firstName);
@@ -127,7 +127,8 @@ export function AuthPage({ mode }: { mode: Mode }) {
     const res = await signUp({ firstName, lastName, email, password });
     setBusy(false);
     if (!res.ok) {
-      setFieldErrors(res.errors ?? {});
+      setFieldErrors(Object.fromEntries(Object.entries(res.errors ?? {}).filter(([key]) => key !== "general")));
+      setFormError(res.errors?.general ?? null);
       return;
     }
     pushToast(`Welcome to the house, ${res.user!.firstName}`, "Your profile has been created", "success");
@@ -140,7 +141,8 @@ export function AuthPage({ mode }: { mode: Mode }) {
     const res = await requestReset(email);
     setBusy(false);
     if (!res.ok) {
-      setFieldErrors(res.errors ?? {});
+      setFieldErrors(Object.fromEntries(Object.entries(res.errors ?? {}).filter(([key]) => key !== "general")));
+      setFormError(res.errors?.general ?? null);
       return;
     }
     setSent(true);
