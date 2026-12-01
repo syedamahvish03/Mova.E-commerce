@@ -36,12 +36,12 @@ Only after reviewing the collection counts, apply the seed:
 npm run seed:firestore -- --apply
 ```
 
-The script creates only missing documents. Existing Firestore documents are skipped and left unchanged.
+The script creates only missing documents. Existing Firestore documents are skipped and left unchanged. Products are seeded as **drafts with zero inventory**; the brand admin must enter verified stock before publishing them. This prevents sample catalogue data from being mistaken for real available stock.
 
 ## 3. Free-plan boundaries and safety
 
 - Keep the project on Spark. Do not add a billing account.
-- Firebase Cloud Storage is not included in the Spark-plan design. Existing product images remain on their current remote URLs; image upload needs a separately approved free host.
+- Firebase Cloud Storage is not included in the Spark-plan design. Existing product images remain on their current remote URLs. The admin image manager accepts hosted HTTPS image URLs and disables direct uploads; choose a separate free image host before enabling uploads.
 - Never commit service-account keys, private keys, or `.env.local`.
 - Firebase web-app configuration is public client configuration; it is not an Admin SDK credential.
 - Customer carts, wishlists, addresses, and profile data are scoped to the signed-in Firebase UID.
