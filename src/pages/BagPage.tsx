@@ -2,14 +2,13 @@ import { useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { AnimatePresence, motion } from "framer-motion";
 import { getProductById } from "@/lib/data/products";
-import { apiValidatePromo } from "@/lib/services/api";
 import { useShop } from "@/store/ShopContext";
 import { useCatalogStore } from "@/store/catalogStore";
 import { ProductCard } from "@/components/ui/ProductCard";
 import { SmartImage } from "@/components/ui/SmartImage";
 import { EmptyState } from "@/components/ui/states";
 import { Reveal } from "@/components/ui/Reveal";
-import { IconCheck, IconClose, IconHeart, IconLock, IconMinus, IconPlus, IconTruck } from "@/components/ui/icons";
+import { IconClose, IconHeart, IconLock, IconMinus, IconPlus, IconTruck } from "@/components/ui/icons";
 import { estimateDelivery, formatPrice } from "@/lib/format";
 
 export function BagPage() {
@@ -26,22 +25,6 @@ export function BagPage() {
     pushToast,
   } = useShop();
   const navigate = useNavigate();
-  const [promo, setPromo] = useState("");
-  const [promoState, setPromoState] = useState<{ ok: boolean; message: string } | null>(null);
-  const [promoChecking, setPromoChecking] = useState(false);
-
-  const shipping = bagSubtotal >= 300 || bagSubtotal === 0 ? 0 : 15;
-  const discount = promoState?.ok && promo === "MOVA10" ? Math.round(bagSubtotal * 0.1) : 0;
-  const total = bagSubtotal + shipping - discount;
-
-  const applyPromo = async () => {
-    if (!promo.trim()) return;
-    setPromoChecking(true);
-    const res = await apiValidatePromo(promo);
-    setPromoChecking(false);
-    setPromoState(res);
-    if (!res.ok) pushToast(res.message, undefined, "neutral");
-  };
 
   const storeProducts = useCatalogStore((s) => s.products);
   const recs = useMemo(
@@ -230,59 +213,17 @@ export function BagPage() {
                 <span className="text-espresso">{formatPrice(bagSubtotal)}</span>
               </div>
               <div className="flex justify-between">
-                <span className="text-espresso/60">Delivery</span>
-                <span className={shipping === 0 ? "text-espresso/75" : "text-espresso"}>
-                  {shipping === 0 ? "Complimentary" : formatPrice(shipping)}
-                </span>
+                <span className="text-espresso/60">Delivery, promotions and tax</span>
+                <span className="text-espresso/60">Calculated at checkout</span>
               </div>
-              {discount > 0 && (
-                <div className="flex justify-between text-bronze">
-                  <span>Promotion (MOVA10)</span>
-                  <span>−{formatPrice(discount)}</span>
-                </div>
-              )}
-            </div>
-
-            {/* Promo */}
-            <div className="mt-6">
-              <div className="flex gap-3">
-                <input
-                  value={promo}
-                  onChange={(e) => {
-                    setPromo(e.target.value);
-                    setPromoState(null);
-                  }}
-                  placeholder="Promotion code"
-                  aria-label="Promotion code"
-                  className="flex-1 border border-linedark bg-ivory px-4 py-3 text-[13px] font-light text-espresso placeholder:text-espresso/35 focus:border-espresso focus:outline-none"
-                />
-                <button
-                  onClick={applyPromo}
-                  disabled={promoChecking || !promo.trim()}
-                  className="label-caps border border-linedark px-5 text-espresso transition-colors hover:border-espresso disabled:opacity-40"
-                >
-                  Apply
-                </button>
-              </div>
-              {promoState && (
-                <p className={promoState.ok ? "mt-2.5 flex items-center gap-2 text-[12px] text-espresso/70" : "mt-2.5 text-[12px] text-[#8a4030]"}>
-                  {promoState.ok && <IconCheck className="h-3.5 w-3.5 text-bronze" />}
-                  {promoState.message}
-                </p>
-              )}
-              {!promoState && (
-                <p className="mt-2.5 text-[11px] font-light text-espresso/40">
-                  Try MOVA10 for the client preview.
-                </p>
-              )}
             </div>
 
             <div className="mt-7 flex items-baseline justify-between border-t border-linedark pt-6">
-              <span className="label-caps text-espresso/70">Total</span>
-              <span className="serif text-3xl font-medium text-espresso">{formatPrice(total)}</span>
+              <span className="label-caps text-espresso/70">Estimated total</span>
+              <span className="serif text-2xl font-medium text-espresso">At checkout</span>
             </div>
             <p className="mt-2 text-[11px] font-light text-espresso/45">
-              Duties and taxes included for EU deliveries.
+              The secure server confirms delivery, promotions and applicable tax before you place an order.
             </p>
 
             <button
@@ -296,7 +237,7 @@ export function BagPage() {
             <div className="mt-6 space-y-3 text-[11.5px] font-light text-espresso/55">
               <p className="flex items-center gap-3">
                 <IconTruck className="h-4 w-4 text-espresso/45" />
-                Complimentary delivery over €300 · {estimateDelivery()}
+                Delivery options and timing confirmed at checkout
               </p>
               <p className="flex items-center gap-3">
                 <IconLock className="h-4 w-4 text-espresso/45" />
