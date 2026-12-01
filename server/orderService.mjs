@@ -286,7 +286,7 @@ export async function createCashOnDeliveryOrder({ db, uid, email, body, idempote
 }
 
 
-export async function updateOrderStatus({ db, orderId, status }) {
+export async function updateOrderStatus({ db, orderId, status, actorUid = "system" }) {
   const allowed = new Set(["confirmed", "processing", "in-preparation", "shipped", "out-for-delivery", "delivered", "cancelled"]);
   if (!allowed.has(status)) throw new HttpError(400, "Choose a valid order status.");
   if (!/^[A-Za-z0-9_-]{1,100}$/.test(orderId)) throw new HttpError(400, "Invalid order ID.");
@@ -339,8 +339,16 @@ export async function updateOrderStatus({ db, orderId, status }) {
     for (const [productId, inventory] of stockUpdates) {
       transaction.update(db.doc(`products/${productId}`), { inventory, lastUpdated: now });
     }
+    const statusEvent = {
+      id: randomUUID(),
+      from: currentStatus,
+      to: status,
+      actorUid: String(actorUid),
+      at: now,
+    };
     const patch = {
       status,
+      statusHistory: [...(Array.isArray(order.statusHistory) ? order.statusHistory : []), statusEvent],
       updatedAt: now,
       ...(status === "delivered" && order.paymentMethod === "cash_on_delivery"
         ? { paymentStatus: "paid" }
@@ -348,6 +356,12 @@ export async function updateOrderStatus({ db, orderId, status }) {
     };
     transaction.update(globalOrderRef, patch);
     transaction.update(userOrderRef, patch);
+    transaction.create(db.doc(`auditEvents/${statusEvent.id}`), {
+      type: "order.status_changed",
+      orderId,
+      customerUid: order.uid,
+      ...statusEvent,
+    });
     return { ...order, ...patch, id: orderId };
   });
 }
