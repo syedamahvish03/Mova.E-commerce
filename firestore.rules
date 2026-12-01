@@ -66,6 +66,10 @@ service cloud.firestore {
         allow read, create, update, delete: if isOwner(uid);
       }
 
+      match /savedForLater/{itemId} {
+        allow read, create, update, delete: if isOwner(uid);
+      }
+
       match /orders/{orderId} {
         allow read: if isOwner(uid) || isBrandAdmin();
         // Order creation and status changes must go through a trusted server.
