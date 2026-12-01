@@ -247,6 +247,7 @@ function OrderDetail({ order }: { order: AdminOrder }) {
             <p className="mt-3 text-[13px] font-light leading-[1.9] text-espresso/75">
               {order.address}
             </p>
+            {order.phone && <p className="mt-2 text-[12px] font-light text-espresso/65">Phone · {order.phone}</p>}
             <p className="mt-2 text-[11.5px] font-light text-espresso/50">
               {order.deliveryEstimate}
             </p>
