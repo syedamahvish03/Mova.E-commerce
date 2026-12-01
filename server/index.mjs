@@ -71,6 +71,13 @@ const checkoutLimiter = rateLimit({
   legacyHeaders: false,
 });
 
+const mediaAuthLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 30,
+  standardHeaders: "draft-8",
+  legacyHeaders: false,
+});
+
 async function authenticate(req, res, next) {
   const header = req.headers.authorization ?? "";
   const match = header.match(/^Bearer\s+(.+)$/i);
@@ -207,7 +214,7 @@ app.patch("/api/admin/orders/:orderId/status", authenticate, requireBrandAdmin, 
   }
 });
 
-app.get("/api/admin/media/auth", authenticate, requireBrandAdmin, (_req, res) => {
+app.get("/api/admin/media/auth", mediaAuthLimiter, authenticate, requireBrandAdmin, (_req, res) => {
   const publicKey = process.env.IMAGEKIT_PUBLIC_KEY?.trim();
   const privateKey = process.env.IMAGEKIT_PRIVATE_KEY;
   if (!publicKey || !privateKey) {
