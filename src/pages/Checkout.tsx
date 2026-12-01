@@ -135,7 +135,7 @@ export function Checkout() {
   }, [step, checkoutReady, checkoutRequest]);
 
   const displayedSubtotal = serverQuote?.subtotal ?? bagSubtotal;
-  const displayedDiscount = serverQuote?.discount ?? discount;
+  const displayedDiscount = serverQuote?.discount ?? (checkoutReady ? 0 : discount);
   const displayedShipping = serverQuote?.shipping ?? ship.price;
   const displayedTax = serverQuote?.tax ?? 0;
   const displayedTotal = serverQuote?.total ?? total;
@@ -482,7 +482,7 @@ export function Checkout() {
             <div className="mt-6 flex gap-3 border-t border-linedark pt-6">
               <input
                 value={promo}
-                onChange={(e) => setPromo(e.target.value)}
+                onChange={(e) => { setPromo(e.target.value); setPromoOk(false); setServerQuote(null); }}
                 placeholder="Promotion code"
                 aria-label="Promotion code"
                 className="flex-1 border border-linedark bg-ivory px-4 py-3 text-[13px] font-light text-espresso placeholder:text-espresso/35 focus:border-espresso focus:outline-none"
