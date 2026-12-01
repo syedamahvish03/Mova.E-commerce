@@ -63,10 +63,12 @@ Replace the example addresses with the intended existing Firebase Auth accounts.
 - Customer carts, wishlists, addresses, and profile data are scoped to the signed-in Firebase UID.
 - Customer order history is read-only from the browser. A trusted backend must validate price and inventory and create orders.
 - Card numbers and CVC values must never be stored in Firestore or local storage. A hosted payment provider and verified webhook are required before real payments can be enabled.
-- The hidden developer maintenance role and brand-admin role must be assigned through trusted server-side custom claims. Public sign-up cannot grant staff permissions.
+- The hidden developer maintenance role and brand-admin role must be assigned through trusted server-side custom claims. Public sign-up cannot grant staff permissions. The developer role can read technical diagnostics only; it cannot read unpublished catalogue data or customer/order records.
+
+The trusted commerce API is implemented in `server/` and has automated tests for server pricing, inventory, COD orders, idempotency, cancellation/restocking, and fulfilment transitions. It is not yet hosted. The storefront accepts COD orders only when the API is deployed and its health endpoint confirms Firestore and all required store configuration. Online card payments remain disabled until a hosted payment provider and verified webhook are integrated. See [COMMERCE_API.md](./COMMERCE_API.md).
 
 ## 5. Current deployment status
 
 Firebase client configuration is optional during development. Without `VITE_FIREBASE_*` values, MOVA continues to use its existing local seeded catalogue, but mock customer authentication is disabled in production builds. Adding Firebase configuration enables the Firestore-backed catalogue, account data, and brand-admin catalogue services. The hidden `/maintenance` route is restricted to a separate developer custom claim.
 
-Checkout is deliberately disabled until a trusted backend, server-verified inventory/order flow, and hosted payment provider are configured. The browser no longer collects card details or creates fake orders. The admin order queue remains empty until the trusted backend writes verified orders. No Firebase project is created, no database is seeded, and no deployment is performed by this repository change.
+Checkout remains disabled until the trusted API is hosted and the store's real shipping, tax, country, and COD collection settings are configured. When enabled, only server-verified cash-on-delivery orders can be placed; online card payments are still disabled. The browser never collects card details or creates fake orders. The live admin order queue loads through the protected API. No Firebase project is created, no database is seeded, and no deployment is performed by this repository change.
