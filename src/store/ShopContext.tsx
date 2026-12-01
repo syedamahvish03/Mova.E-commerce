@@ -186,7 +186,7 @@ export function ShopProvider({ children }: { children: ReactNode }) {
     const uid = accountId;
     const bagSnapshot = state.bag.map((item) => ({ id: item.key, ...item }));
     const wishlistSnapshot = state.wishlist.map((productId) => ({ id: productId, productId }));
-    const addressSnapshot = state.profile.addresses.map((address) => ({ id: address.id, ...address }));
+    const addressSnapshot = state.profile.addresses.map((address) => ({ ...address }));
 
     cloudSyncQueue.current = cloudSyncQueue.current
       .catch(() => undefined)
