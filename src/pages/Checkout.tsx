@@ -4,6 +4,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import { getProductById } from "@/lib/data/products";
 import { createCashOnDeliveryOrder, fetchCommerceHealth, requestCheckoutQuote, type CheckoutQuote, type CheckoutRequest, type CommerceHealth } from "@/lib/services/commerceApi";
 import { useShop } from "@/store/ShopContext";
+import { BRAND } from "@/lib/brand";
 import { useAuth } from "@/store/AuthContext";
 import { SmartImage } from "@/components/ui/SmartImage";
 import { EmptyState } from "@/components/ui/states";
@@ -207,7 +208,7 @@ export function Checkout() {
     return (
       <main className="min-h-screen bg-ivory px-6 pb-24 pt-36 text-espresso">
         <div className="mx-auto max-w-2xl border border-line bg-parchment px-8 py-12 text-center">
-          <p className="label-caps text-espresso/50">MOVA · Order confirmed</p>
+          <p className="label-caps text-espresso/50">{BRAND.name} · Order confirmed</p>
           <h1 className="serif mt-5 text-4xl font-medium">Thank you.</h1>
           <p className="mt-4 text-sm font-light leading-7 text-espresso/65">
             Your order <strong>{placedOrder.number}</strong> has been accepted. Payment is due on delivery.
@@ -380,8 +381,8 @@ export function Checkout() {
                     </p>
                     <p className="mt-3 text-[13px] font-light leading-7 text-espresso/65">
                       {commerceHealth?.cashOnDeliveryConfigured
-                        ? "Your order will be verified by MOVA's server, stock will be reserved securely, and payment will be collected on delivery. Online payments will be enabled after a hosted provider is connected."
-                        : "MOVA will not accept an order until the trusted server, delivery region, shipping rates and payment flow are configured. This page never collects card numbers, expiry dates or security codes."}
+                        ? "Your order will be verified by {BRAND.name}'s server, stock will be reserved securely, and payment will be collected on delivery. Online payments will be enabled after a hosted provider is connected."
+                        : "{BRAND.name} will not accept an order until the trusted server, delivery region, shipping rates and payment flow are configured. This page never collects card numbers, expiry dates or security codes."}
                     </p>
                     <div className="mt-6 grid gap-2 sm:grid-cols-3">
                       {PAYMENT_METHODS.map((method) => {
