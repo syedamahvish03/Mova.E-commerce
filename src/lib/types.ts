@@ -107,6 +107,8 @@ export type OrderStatus =
 
 /** Mock authentication model — replaced by real sessions in Phase 2. */
 export interface AuthUser {
+  /** Firebase UID when authenticated against the live identity service. */
+  uid?: string;
   email: string;
   firstName: string;
   lastName: string;
