@@ -4,7 +4,7 @@ import helmet from "helmet";
 import rateLimit from "express-rate-limit";
 import { cert, getApps, initializeApp } from "firebase-admin/app";
 import { getAuth } from "firebase-admin/auth";
-import { FieldValue, getFirestore } from "firebase-admin/firestore";
+import { getFirestore } from "firebase-admin/firestore";
 import {
   createCashOnDeliveryOrder,
   createCheckoutQuote,
@@ -122,7 +122,7 @@ app.post("/api/orders", checkoutLimiter, authenticate, requireCustomer, async (r
       body: req.body,
       idempotencyKey: req.headers["idempotency-key"],
     });
-    return res.status(201).json(order);
+    return res.status(order.reused ? 200 : 201).json(order);
   } catch (error) {
     return next(error);
   }
