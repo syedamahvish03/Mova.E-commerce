@@ -257,22 +257,7 @@ export function Checkout() {
 
               {step === 2 && (
                 <section aria-label="Payment">
-                  <StepHeading n="03" title="Payment" sub="Secure processing — connected to the payment provider in production." />
-                  <div className="mt-7 grid grid-cols-3 gap-3">
-                    {PAYMENT_METHODS.map((p) => (
-                      <button
-                        key={p.id}
-                        onClick={() => setPayment(p.id)}
-                        className={cn(
-                          "border px-4 py-4 text-[12px] uppercase tracking-[0.16em] transition-colors duration-300",
-                          payment === p.id ? "border-espresso bg-parchment text-espresso" : "border-linedark text-espresso/60 hover:border-espresso/60"
-                        )}
-                      >
-                        {p.label}
-                      </button>
-                    ))}
-                  </div>
-
+                  <StepHeading n="03" title="Payment" sub="A hosted provider will handle payment once secure checkout is enabled." />
                   <div className="mt-7 border border-line bg-parchment px-6 py-7">
                     <p className="label-caps text-espresso/50">Hosted payment connection</p>
                     <p className="serif mt-3 text-2xl text-espresso">Secure payment is being connected.</p>
@@ -302,8 +287,7 @@ export function Checkout() {
                     {promoOk && <ReviewRow label="Promotion" value={`${promo.toUpperCase()} · −${formatPrice(discount)}`} />}
                   </div>
                   <p className="mt-5 text-[12.5px] font-light leading-relaxed text-espresso/55">
-                    By placing this order you accept the house's terms. Complimentary
-                    returns within 30 days — made-to-order pieces excluded.
+                    When secure checkout is enabled, the house's terms and return policy will be shown here before an order is placed.
                   </p>
                 </section>
               )}
