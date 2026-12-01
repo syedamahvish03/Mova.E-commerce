@@ -366,7 +366,7 @@ export function Checkout() {
 
               {step === 2 && (
                 <section aria-label="Payment">
-                  <StepHeading n="03" title="Payment" sub="A hosted provider will handle payment once secure checkout is enabled." />
+                  <StepHeading n="03" title="Payment" sub="Cash on delivery is offered only when the server confirms it is configured." />
                   <div className="mt-7 border border-line bg-parchment px-6 py-7">
                     <p className="label-caps text-espresso/50">Secure payment options</p>
                     <p className="serif mt-3 text-2xl text-espresso">
@@ -434,13 +434,18 @@ export function Checkout() {
               <div className="text-right">
                 <button
                   type="button"
-                  disabled
-                  className="cursor-not-allowed bg-espresso/40 px-10 py-4 text-[11px] font-medium uppercase tracking-[0.22em] text-ivory"
+                  onClick={confirmOrder}
+                  disabled={!checkoutReady || !serverQuote || isPlacing}
+                  className="bg-espresso px-10 py-4 text-[11px] font-medium uppercase tracking-[0.22em] text-ivory transition-colors hover:bg-bark disabled:cursor-not-allowed disabled:bg-espresso/40"
                 >
-                  Secure checkout not yet available
+                  {isPlacing ? "Placing order…" : checkoutReady ? "Place cash-on-delivery order" : "Secure checkout unavailable"}
                 </button>
                 <p className="mt-2 max-w-xs text-[11px] leading-5 text-espresso/50">
-                  Orders will open when the hosted payment provider and verified order backend are ready.
+                  {!user?.uid
+                    ? "Sign in to place an order."
+                    : !commerceHealth?.cashOnDeliveryConfigured
+                      ? "Orders remain disabled until the store's delivery configuration is verified."
+                      : quoteError || "Prices and stock are verified by the server before an order is accepted."}
                 </p>
               </div>
             )}
@@ -491,14 +496,15 @@ export function Checkout() {
             </div>
 
             <div className="mt-5 space-y-3 text-[13.5px] font-light">
-              <div className="flex justify-between"><span className="text-espresso/60">Subtotal</span><span className="text-espresso">{formatPrice(bagSubtotal)}</span></div>
-              <div className="flex justify-between"><span className="text-espresso/60">Shipping</span><span className="text-espresso">{ship.price === 0 ? "Complimentary" : formatPrice(ship.price)}</span></div>
-              {discount > 0 && (
-                <div className="flex justify-between text-bronze"><span>Promotion</span><span>−{formatPrice(discount)}</span></div>
+              <div className="flex justify-between"><span className="text-espresso/60">Subtotal</span><span className="text-espresso">{formatPrice(displayedSubtotal)}</span></div>
+              <div className="flex justify-between"><span className="text-espresso/60">Shipping</span><span className="text-espresso">{serverQuote ? (displayedShipping === 0 ? "Complimentary" : formatPrice(displayedShipping)) : "Verified at checkout"}</span></div>
+              {displayedDiscount > 0 && (
+                <div className="flex justify-between text-bronze"><span>Promotion</span><span>−{formatPrice(displayedDiscount)}</span></div>
               )}
+              {displayedTax > 0 && <div className="flex justify-between"><span className="text-espresso/60">Tax</span><span className="text-espresso">{formatPrice(displayedTax)}</span></div>}
               <div className="flex items-baseline justify-between border-t border-linedark pt-4">
                 <span className="label-caps text-espresso/70">Total</span>
-                <span className="serif text-3xl font-medium text-espresso">{formatPrice(total)}</span>
+                <span className="serif text-3xl font-medium text-espresso">{serverQuote ? formatPrice(displayedTotal) : "Verified at checkout"}</span>
               </div>
             </div>
             <p className="mt-3 text-[11px] font-light text-espresso/45">
