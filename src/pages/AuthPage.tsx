@@ -331,7 +331,7 @@ export function AuthPage({ mode }: { mode: Mode }) {
                       className="mt-0.5 h-[15px] w-[15px] accent-espresso"
                     />
                     <span className="text-[12.5px] font-light leading-relaxed text-espresso/65">
-                      I would like The MOVA Letter — one letter a month, no more.
+                      I would like The {BRAND.name} Letter — one letter a month, no more.
                     </span>
                   </label>
                 )}
