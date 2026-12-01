@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { useShop } from "@/store/ShopContext";
+import { BRAND } from "@/lib/brand";
 import { COLLECTIONS } from "@/lib/data/collections";
 import { SmartImage } from "@/components/ui/SmartImage";
 import { Reveal } from "@/components/ui/Reveal";
@@ -23,7 +24,7 @@ export function Footer() {
 
   return (
     <footer className="bg-bark text-ivory">
-      {/* The MOVA Letter — editorial invitation over the atelier */}
+      {/* The {BRAND.name} Letter — editorial invitation over the atelier */}
       <div className="relative overflow-hidden border-b border-ivory/10">
         <div className="absolute inset-0">
           <SmartImage
@@ -38,7 +39,7 @@ export function Footer() {
         />
 
         <Reveal className="relative mx-auto flex max-w-[1440px] flex-col items-center px-5 py-24 text-center md:px-10 md:py-32">
-          <p className="label-luxe text-ivory/65">The MOVA Letter</p>
+          <p className="label-luxe text-ivory/65">The {BRAND.name} Letter</p>
           <h2 className="serif mt-6 max-w-3xl text-4xl font-light leading-[1.12] text-ivory md:text-[54px]">
             One letter a month.
             <br />
