@@ -1,8 +1,9 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { AnimatePresence, motion } from "framer-motion";
 import { useAdmin } from "@/store/AdminContext";
-import { useCatalogStore } from "@/store/catalogStore";
+import { hydrateAdminCatalogFromFirestore, useCatalogStore } from "@/store/catalogStore";
+import { isFirebaseConfigured } from "@/lib/firebase";
 import {
   IconClose,
   IconGear,
@@ -37,6 +38,13 @@ export function AdminShell() {
   const navigate = useNavigate();
   const location = useLocation();
   const [navOpen, setNavOpen] = useState(false);
+
+  useEffect(() => {
+    if (!isFirebaseConfigured) return;
+    void hydrateAdminCatalogFromFirestore().catch((error) => {
+      console.error("[MOVA] Admin catalogue could not be loaded:", error);
+    });
+  }, []);
   const publishedCount = useCatalogStore(
     (s) => s.products.filter((p) => p.status === "published").length
   );
