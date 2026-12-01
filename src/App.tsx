@@ -1,5 +1,4 @@
 import { useEffect } from "react";
-/**import { testSupabaseConnection } from './lib/supabaseTest'**/
 import {
   HashRouter,
   Navigate,
@@ -141,10 +140,6 @@ function AdminRoutes() {
 }
 
 export default function App() {
-  /**this was test <database**/
-  /**useEffect(() => {
-  testSupabaseConnection()
-}, [])**/
   return (
     <MotionConfig reducedMotion="user">
       <ShopProvider>
