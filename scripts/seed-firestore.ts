@@ -1,0 +1,130 @@
+import { cert, initializeApp } from "firebase-admin/app";
+import { FieldValue, getFirestore } from "firebase-admin/firestore";
+import { getLiveProducts } from "../src/lib/data/products";
+import { getLiveCollections } from "../src/lib/data/collections";
+import { EDITORIALS } from "../src/lib/data/editorials";
+
+type SeedRecord = {
+  collection: string;
+  id: string;
+  data: Record<string, unknown>;
+};
+
+const apply = process.argv.includes("--apply");
+const credentialsJson = process.env.FIREBASE_SERVICE_ACCOUNT_JSON;
+
+if (!credentialsJson) {
+  throw new Error(
+    "Set FIREBASE_SERVICE_ACCOUNT_JSON to the Firebase service-account JSON in your local shell. Never commit this value."
+  );
+}
+
+const serviceAccount = JSON.parse(credentialsJson) as {
+  project_id?: string;
+  client_email?: string;
+  private_key?: string;
+};
+
+if (!serviceAccount.project_id || !serviceAccount.client_email || !serviceAccount.private_key) {
+  throw new Error("FIREBASE_SERVICE_ACCOUNT_JSON is missing required service-account fields.");
+}
+
+const app = initializeApp({
+  credential: cert(serviceAccount as Parameters<typeof cert>[0]),
+  projectId: serviceAccount.project_id,
+});
+const db = getFirestore(app);
+db.settings({ ignoreUndefinedProperties: true });
+
+const slugify = (value: string) =>
+  value.toLowerCase().trim().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+
+const products = getLiveProducts();
+const collections = getLiveCollections();
+const stories = EDITORIALS;
+
+const categoryNames = [...new Set(products.map((product) => product.category))];
+
+const records: SeedRecord[] = [
+  ...products.map((product) => ({
+    collection: "products",
+    id: product.id,
+    data: { ...product, status: "published" },
+  })),
+  ...collections.map((item) => ({
+    collection: "collections",
+    id: "id" in item && typeof item.id === "string" ? item.id : item.slug,
+    data: { ...item, status: "published" },
+  })),
+  ...stories.map((item) => ({
+    collection: "editorials",
+    id: "id" in item && typeof item.id === "string" ? item.id : item.slug,
+    data: { ...item, status: "published" },
+  })),
+  ...categoryNames.map((name, index) => ({
+    collection: "categories",
+    id: slugify(name),
+    data: {
+      name,
+      slug: slugify(name),
+      description: "",
+      isActive: true,
+      displayOrder: index + 1,
+    },
+  })),
+];
+
+for (const record of records) {
+  if (!record.id || record.id.includes("/")) {
+    throw new Error(`Invalid document ID in ${record.collection}: ${record.id}`);
+  }
+}
+
+const counts = records.reduce<Record<string, number>>((result, record) => {
+  result[record.collection] = (result[record.collection] ?? 0) + 1;
+  return result;
+}, {});
+
+console.log("MOVA Firestore seed plan (existing documents will never be overwritten):");
+for (const [collection, count] of Object.entries(counts)) {
+  console.log(`  ${collection}: ${count}`);
+}
+console.log(`Mode: ${apply ? "APPLY" : "DRY RUN"}`);
+
+if (!apply) {
+  console.log("Dry run only. Re-run with --apply to create missing documents.");
+  process.exit(0);
+}
+
+const CHUNK_SIZE = 400;
+let created = 0;
+let skipped = 0;
+
+for (let offset = 0; offset < records.length; offset += CHUNK_SIZE) {
+  const chunk = records.slice(offset, offset + CHUNK_SIZE);
+  const refs = chunk.map((record) => db.collection(record.collection).doc(record.id));
+  const existing = await db.getAll(...refs);
+  const batch = db.batch();
+  let batchCreates = 0;
+
+  for (let index = 0; index < chunk.length; index += 1) {
+    if (existing[index].exists) {
+      skipped += 1;
+      continue;
+    }
+
+    batch.create(refs[index], {
+      ...chunk[index].data,
+      createdAt: FieldValue.serverTimestamp(),
+      updatedAt: FieldValue.serverTimestamp(),
+    });
+    batchCreates += 1;
+  }
+
+  if (batchCreates > 0) {
+    await batch.commit();
+    created += batchCreates;
+  }
+}
+
+console.log(`Seed complete. Created: ${created}. Already existed (left unchanged): ${skipped}.`);
