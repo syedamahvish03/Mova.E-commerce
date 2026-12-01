@@ -20,6 +20,7 @@ import {
   saveAdminCollection,
   saveAdminProduct,
   saveAdminSettings,
+  updateAdminOrderStatusViaApi,
 } from "@/lib/services/firebaseAdminCatalog";
 
 /* ————————————————————————————————————————————————
@@ -386,10 +387,22 @@ export const useCatalogStore = create<CatalogState>()((set, get) => ({
 
   updateOrderStatus: (id, status) => {
     if (isFirebaseConfigured) {
-      console.warn("[MOVA] Order status changes require the trusted order-management backend.");
+      void updateAdminOrderStatusViaApi(id, status)
+        .then((result) => {
+          set((state) => ({
+            orders: state.orders.map((order) => order.id === id
+              ? {
+                  ...order,
+                  status: result.status as AdminOrderStatus,
+                  payment: result.paymentStatus === "paid" ? "paid" : order.payment,
+                }
+              : order),
+          }));
+        })
+        .catch((error) => console.error("[MOVA] Admin order update failed:", error));
       return;
     }
-    set((s) => ({ orders: s.orders.map((o) => (o.id === id ? { ...o, status } : o)) }));
+    set((state) => ({ orders: state.orders.map((order) => (order.id === id ? { ...order, status } : order)) }));
   },
 
   updateSettings: (patch) => {
@@ -444,7 +457,7 @@ export async function hydrateAdminCatalogFromFirestore(): Promise<void> {
     products: snapshot.products,
     collections: snapshot.collections,
     categories: snapshot.categories,
-    orders: [],
+    orders: remote.orders,
     removedIds: [],
     settings: snapshot.settings,
   });
