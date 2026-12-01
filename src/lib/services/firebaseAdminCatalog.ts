@@ -9,6 +9,7 @@ import {
 } from "firebase/firestore";
 import { firebaseAuth, firestore } from "../firebase";
 import { hasBrandAdminClaim } from "./firebaseIdentity";
+import { withInventoryAvailability } from "./firestoreCatalog";
 import type { Collection, Product } from "../types";
 import type {
   AdminCategory,
@@ -51,7 +52,7 @@ export async function loadAdminCatalogFromFirestore(): Promise<AdminCatalogSnaps
   ]);
 
   return {
-    products: products.docs.map((item) => ({ ...item.data(), id: item.id }) as AdminProduct),
+    products: products.docs.map((item) => withInventoryAvailability({ ...item.data(), id: item.id }) as AdminProduct),
     collections: collections.docs.map((item) => ({ ...item.data(), id: item.id }) as Collection),
     categories: categories.docs
       .filter((item) => item.data().isActive !== false)
