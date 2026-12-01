@@ -9,7 +9,7 @@
     "preview": "vite preview",
     "seed:firestore": "tsx scripts/seed-firestore.ts",
     "set:staff-claim": "tsx scripts/set-staff-claim.ts",
-    "check:scripts": "tsc --noEmit --module ESNext --moduleResolution Bundler --target ES2022 --types node --skipLibCheck --allowSyntheticDefaultImports scripts/seed-firestore.ts scripts/set-staff-claim.ts"
+    "check:scripts": "tsc --noEmit -p tsconfig.scripts.json"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.116.0",
