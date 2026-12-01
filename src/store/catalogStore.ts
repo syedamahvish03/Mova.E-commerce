@@ -473,14 +473,14 @@ export async function hydrateAdminCatalogFromFirestore(): Promise<void> {
 export async function hydratePublicCatalogFromFirestore(): Promise<void> {
   if (!isFirebaseConfigured) return;
   const [products, collections, categories] = await Promise.all([
-    readPublishedProducts<AdminProduct>(),
-    readPublishedCollections<Collection>(),
-    readActiveCategories<AdminCategory>(),
+    readPublishedProducts(),
+    readPublishedCollections(),
+    readActiveCategories(),
   ]);
   if (!products || !collections || !categories) return;
   useCatalogStore.setState({
-    products: products as AdminProduct[],
-    collections: collections as Collection[],
-    categories: categories as AdminCategory[],
+    products: products as unknown as AdminProduct[],
+    collections: collections as unknown as Collection[],
+    categories: categories as unknown as AdminCategory[],
   });
 }
