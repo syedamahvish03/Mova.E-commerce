@@ -22,7 +22,7 @@ const SHIPPING_METHODS = [
 
 const PAYMENT_METHODS = [
   { id: "card", label: "Card" },
-  { id: "klarna", label: "Klarna" },
+  { id: "cod", label: "Cash on delivery" },
   { id: "bank", label: "Bank transfer" },
 ] as const;
 
