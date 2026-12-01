@@ -8,7 +8,8 @@ import {
   updateProfile,
   type User,
 } from "firebase/auth";
-import { firebaseAuth } from "../firebase";
+import { doc, serverTimestamp, setDoc } from "firebase/firestore";
+import { firebaseAuth, firestore } from "../firebase";
 
 export interface IdentityProfile {
   email: string;
@@ -38,6 +39,26 @@ export async function hasBrandAdminClaim(user: User): Promise<boolean> {
 
 export async function signOutIdentity(): Promise<void> {
   if (firebaseAuth) await signOut(firebaseAuth);
+}
+
+/**
+ * Creates or refreshes the signed-in customer's basic profile.
+ * Role fields are intentionally never written by the client.
+ */
+export async function syncCustomerProfile(user: User): Promise<void> {
+  if (!firestore || !user.email) return;
+  const profile = identityProfile(user);
+  await setDoc(
+    doc(firestore, "users", user.uid),
+    {
+      uid: user.uid,
+      email: user.email,
+      firstName: profile.firstName,
+      lastName: profile.lastName,
+      updatedAt: serverTimestamp(),
+    },
+    { merge: true }
+  );
 }
 
 export function identityProfile(user: User): IdentityProfile {
