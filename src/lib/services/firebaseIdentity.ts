@@ -1,0 +1,91 @@
+import {
+  createUserWithEmailAndPassword,
+  getIdTokenResult,
+  onAuthStateChanged,
+  sendPasswordResetEmail,
+  signInWithEmailAndPassword,
+  signOut,
+  updateProfile,
+  type User,
+} from "firebase/auth";
+import { firebaseAuth } from "../firebase";
+
+export interface IdentityProfile {
+  email: string;
+  firstName: string;
+  lastName: string;
+}
+
+export const isIdentityConfigured = firebaseAuth !== null;
+
+export function observeIdentity(
+  callback: (user: User | null) => void,
+  onError?: (error: Error) => void
+) {
+  if (!firebaseAuth) return () => undefined;
+  return onAuthStateChanged(firebaseAuth, callback, onError);
+}
+
+export async function hasStaffClaim(user: User): Promise<boolean> {
+  const token = await getIdTokenResult(user, true);
+  return token.claims.brandAdmin === true || token.claims.developer === true;
+}
+
+export async function signOutIdentity(): Promise<void> {
+  if (firebaseAuth) await signOut(firebaseAuth);
+}
+
+export function identityProfile(user: User): IdentityProfile {
+  const parts = (user.displayName ?? "").trim().split(/\\s+/).filter(Boolean);
+  return {
+    email: user.email ?? "",
+    firstName: parts[0] ?? "",
+    lastName: parts.slice(1).join(" "),
+  };
+}
+
+export async function createIdentity(
+  email: string,
+  password: string,
+  firstName: string,
+  lastName: string
+): Promise<IdentityProfile> {
+  if (!firebaseAuth) throw new Error("Firebase Authentication is not configured.");
+  const credential = await createUserWithEmailAndPassword(firebaseAuth, email, password);
+  const displayName = [firstName.trim(), lastName.trim()].filter(Boolean).join(" ");
+  await updateProfile(credential.user, { displayName });
+  return { email: credential.user.email ?? email, firstName: firstName.trim(), lastName: lastName.trim() };
+}
+
+export async function authenticateIdentity(
+  email: string,
+  password: string
+): Promise<IdentityProfile> {
+  if (!firebaseAuth) throw new Error("Firebase Authentication is not configured.");
+  const credential = await signInWithEmailAndPassword(firebaseAuth, email, password);
+  return identityProfile(credential.user);
+}
+
+export async function requestIdentityReset(email: string): Promise<void> {
+  if (!firebaseAuth) throw new Error("Firebase Authentication is not configured.");
+  await sendPasswordResetEmail(firebaseAuth, email);
+}
+
+export function identityErrorMessage(error: unknown): string {
+  const code = typeof error === "object" && error !== null && "code" in error
+    ? String((error as { code: unknown }).code)
+    : "";
+  switch (code) {
+    case "auth/invalid-email": return "Enter a valid email address.";
+    case "auth/user-disabled": return "This account has been disabled. Contact support.";
+    case "auth/user-not-found":
+    case "auth/wrong-password":
+    case "auth/invalid-credential": return "The email address or password is incorrect.";
+    case "auth/email-already-in-use": return "An account already exists for this email address.";
+    case "auth/weak-password": return "Choose a stronger password with at least eight characters.";
+    case "auth/too-many-requests": return "Too many attempts. Please wait and try again.";
+    case "auth/network-request-failed": return "A network error occurred. Check your connection and try again.";
+    case "auth/operation-not-allowed": return "Email and password sign-in is not enabled in Firebase yet.";
+    default: return "We couldn't complete that request. Please try again.";
+  }
+}
