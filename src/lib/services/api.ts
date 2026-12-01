@@ -127,7 +127,7 @@ export const filterProducts = (
       (!filters.gender ||
         p.gender === filters.gender ||
         p.gender === "unisex") &&
-      (!filters.inStockOnly || p.availability !== "made-to-order") &&
+      (!filters.inStockOnly || p.availability === "in-stock" || p.availability === "low-stock") &&
       inPrice(p, filters) &&
       inAvailability(p, filters) &&
       inColors(p, filters) &&
