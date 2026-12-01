@@ -92,6 +92,11 @@ export function AdminLogin() {
             </p>
 
             <form onSubmit={submit} noValidate className="mt-10 space-y-5">
+              {errors.general && (
+                <div role="alert" className="border border-[#9a4b3a] bg-[#f3e4dd] px-5 py-4 text-[13px] font-light text-[#7c3526]">
+                  {errors.general}
+                </div>
+              )}
               <div>
                 <label htmlFor="admin-email" className="label-caps text-espresso/50">
                   Email address
@@ -163,11 +168,9 @@ export function AdminLogin() {
             </form>
 
             <div className="mt-7 border border-line bg-parchment px-5 py-4">
-              <p className="label-caps text-espresso/45">Demo access</p>
+              <p className="label-caps text-espresso/45">Secure staff access</p>
               <p className="mt-1.5 text-[12.5px] font-light leading-relaxed text-espresso/60">
-                Use <span className="text-espresso">admin@mova.com</span> with any
-                password of six or more characters. Sessions are frontend-only
-                until Supabase auth connects in Phase 2.
+                Access is restricted to accounts provisioned by the MOVA owner. Customer accounts cannot enter the atelier, and staff roles cannot be assigned from this screen.
               </p>
             </div>
 
