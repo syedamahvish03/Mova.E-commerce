@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { AnimatePresence, motion } from "framer-motion";
 import type { Product } from "@/lib/types";
+import { BRAND } from "@/lib/brand";
 import { byCategory } from "@/lib/data/products";
 import { useCatalogStore } from "@/store/catalogStore";
 import { apiFetchProduct, apiBecauseYouViewed } from "@/lib/services/api";
@@ -697,7 +698,7 @@ function SizeFinderModal({
                     <span className="flex h-14 w-14 items-center justify-center rounded-full bg-espresso text-ivory">
                       <IconCheck className="h-5 w-5" />
                     </span>
-                    <p className="label-caps mt-5 text-espresso/50">Your MOVA size</p>
+                    <p className="label-caps mt-5 text-espresso/50">Your {BRAND.name} size</p>
                     <p className="serif mt-3 text-6xl font-medium text-espresso">{result}</p>
                     <p className="mt-4 max-w-xs text-[13px] font-light leading-relaxed text-espresso/60">
                       Based on your usual {usual}, a {fit} fit and a {width} foot.
