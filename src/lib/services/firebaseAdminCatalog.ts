@@ -41,15 +41,17 @@ export interface AdminCatalogSnapshot {
   collections: Collection[];
   categories: AdminCategory[];
   settings: AtelierSettings;
+  orders: AdminOrder[];
 }
 
 export async function loadAdminCatalogFromFirestore(): Promise<AdminCatalogSnapshot> {
   await assertBrandAdmin();
-  const [products, collections, categories, settings] = await Promise.all([
+  const [products, collections, categories, settings, orders] = await Promise.all([
     getDocs(collection(firestore!, "products")),
     getDocs(collection(firestore!, "collections")),
     getDocs(collection(firestore!, "categories")),
     getDoc(doc(firestore!, "adminSettings", "global")),
+    getDocs(query(collectionGroup(firestore!, "orders"), orderBy("placedAt", "desc"))),
   ]);
 
   return {
@@ -61,6 +63,27 @@ export async function loadAdminCatalogFromFirestore(): Promise<AdminCatalogSnaps
     settings: settings.exists()
       ? { ...DEFAULT_ATELIER_SETTINGS, ...settings.data() }
       : DEFAULT_ATELIER_SETTINGS,
+    orders: orders.docs.map((item) => {
+      const order = item.data();
+      const address = order.address ?? {};
+      return {
+        id: item.id,
+        number: String(order.number ?? item.id),
+        placedAt: String(order.placedAt ?? ""),
+        customer: {
+          name: [address.firstName, address.lastName].filter(Boolean).join(" "),
+          email: String(order.customerEmail ?? ""),
+        },
+        items: Array.isArray(order.items) ? order.items : [],
+        subtotal: Number(order.subtotal ?? 0),
+        shipping: Number(order.shipping ?? 0),
+        total: Number(order.total ?? 0),
+        payment: order.paymentStatus === "paid" ? "paid" : "pending",
+        status: String(order.status ?? "confirmed"),
+        address: [address.street, address.city, address.postal, address.country].filter(Boolean).join(", "),
+        deliveryEstimate: String(order.deliveryEstimate ?? ""),
+      } as AdminOrder;
+    }),
   };
 }
 
