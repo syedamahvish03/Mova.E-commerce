@@ -88,6 +88,7 @@ export interface AdminOrder {
   currency?: string;
   status: AdminOrderStatus;
   address: string;
+  phone?: string;
   deliveryEstimate: string;
 }
 
