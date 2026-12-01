@@ -450,10 +450,13 @@ useCatalogStore.subscribe((state) => {
 
 export async function hydrateAdminCatalogFromFirestore(): Promise<void> {
   if (!isFirebaseConfigured) return;
-  const [snapshot, orders] = await Promise.all([
-    loadAdminCatalogFromFirestore(),
-    loadAdminOrdersViaApi(),
-  ]);
+  const snapshot = await loadAdminCatalogFromFirestore();
+  let orders: AdminOrder[] = [];
+  try {
+    orders = await loadAdminOrdersViaApi();
+  } catch (error) {
+    console.warn("[MOVA] Live admin orders are unavailable until the commerce API is configured:", error);
+  }
   useCatalogStore.setState({
     products: snapshot.products,
     collections: snapshot.collections,
