@@ -54,7 +54,7 @@ npm run set:staff-claim -- brandAdmin owner@example.com --apply
 
 Replace the example addresses with the intended existing Firebase Auth accounts. The developer role is restricted to technical diagnostics; the brand-admin role controls products, prices, stock, collections, categories, and business settings. After assignment, the user must sign out and sign in again to refresh the ID token. Keep `FIREBASE_SERVICE_ACCOUNT_JSON` private and never paste it into chat or commit it.
 
-## 3. Free-plan boundaries and safety
+## 4. Free-plan boundaries and safety
 
 - Keep the project on Spark. Do not add a billing account.
 - Firebase Cloud Storage is not included in the Spark-plan design. Existing product images remain on their current remote URLs. The admin image manager accepts hosted HTTPS image URLs and disables direct uploads; choose a separate free image host before enabling uploads.
