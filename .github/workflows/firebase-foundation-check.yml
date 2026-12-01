@@ -43,5 +43,7 @@ jobs:
             git commit -m "chore: synchronize npm lockfile"
             git push origin HEAD:feat/firebase-migration-foundation
           fi
+      - name: Type-check Firebase scripts
+        run: npm run check:scripts
       - name: Build storefront
         run: npm run build
