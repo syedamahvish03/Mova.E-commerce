@@ -10,7 +10,7 @@ export function Journal() {
   return (
     <div className="mx-auto max-w-[1440px] px-5 pb-28 pt-28 md:px-10 md:pt-32">
       <Reveal>
-        <p className="label-luxe text-espresso/50">The MOVA Journal</p>
+        <p className="label-luxe text-espresso/50">The {BRAND.name} Journal</p>
         <h1 className="serif mt-4 max-w-2xl text-4xl font-light leading-[1.1] text-espresso md:text-6xl">
           A publication from the house — on craft, material, and the way we move.
         </h1>
