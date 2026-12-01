@@ -89,6 +89,6 @@ export async function requestCheckoutQuote(request: CheckoutRequest): Promise<Ch
   return authenticatedRequest("/api/checkout/quote", request) as Promise<CheckoutQuote>;
 }
 
-export async function createCashOnDeliveryOrder(request: CheckoutRequest): Promise<Order> {
-  return authenticatedRequest("/api/orders", request, crypto.randomUUID()) as Promise<Order>;
+export async function createCashOnDeliveryOrder(request: CheckoutRequest, idempotencyKey: string): Promise<Order> {
+  return authenticatedRequest("/api/orders", request, idempotencyKey) as Promise<Order>;
 }
