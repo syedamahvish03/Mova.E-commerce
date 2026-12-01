@@ -16,7 +16,8 @@
     "check:server": "node --check server/index.mjs && node --check server/orderService.mjs",
     "test:commerce-api": "node --test scripts/test-order-service.mjs",
     "check:types": "tsc --noEmit -p tsconfig.json",
-    "test:seed-loader": "node --test scripts/test-seed-loader.mjs"
+    "test:seed-loader": "node --test scripts/test-seed-loader.mjs",
+    "test:media-service": "node --test scripts/test-media-service.mjs"
   },
   "dependencies": {
     "clsx": "2.1.1",
