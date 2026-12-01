@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
 import { useDeveloper } from "@/store/DeveloperContext";
 
@@ -10,9 +10,9 @@ export function MaintenanceAccess() {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
 
-  if (!loading && developer) {
-    navigate("/maintenance", { replace: true });
-  }
+  useEffect(() => {
+    if (!loading && developer) navigate("/maintenance", { replace: true });
+  }, [developer, loading, navigate]);
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
