@@ -208,14 +208,14 @@ test("made-to-order footwear can be ordered without stock reservation", async ()
   const input = makeRequest(1);
   input.items[0].productId = "p02";
 
-  const quote = await createCheckoutQuote({ db, uid: "customer-3", input });
+  const quote = await createCheckoutQuote(db, input);
   assert.equal(quote.items[0].productId, "p02");
 
   const order = await createCashOnDeliveryOrder({
     db,
     uid: "customer-3",
     email: "customer3@example.test",
-    input,
+    body: input,
     idempotencyKey: "checkout-made-to-order-001",
   });
   assert.equal(order.status, "confirmed");
