@@ -23,7 +23,7 @@ The API is a separate Node service so it can run on a free external host without
 - `PROMO_CODES_JSON` — optional server-owned promotion configuration
 - `DELIVERY_ESTIMATES_JSON` — optional server-owned delivery text
 
-The API currently accepts only cash on delivery. Online payment is not simulated and no card data is collected. The storefront checkout remains disabled until the API is hosted, its environment is configured, and a hosted online payment provider is selected and verified. Business country, tax, shipping rates, and provider eligibility must be confirmed before enabling real orders.
+The API currently accepts only cash on delivery. Online payment is not simulated and no card data is collected. Cash on delivery can become available after the API is hosted and the country, tax, shipping and cash-collection settings are verified. Online payments remain disabled until a hosted provider is selected and integrated.
 
 ## Run locally
 
