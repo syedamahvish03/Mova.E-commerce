@@ -1,4 +1,5 @@
 import { Link } from "react-router-dom";
+import { BRAND } from "@/lib/brand";
 import { EDITORIALS } from "@/lib/data/editorials";
 import { SmartImage } from "@/components/ui/SmartImage";
 import { Reveal, RevealStagger, RevealItem } from "@/components/ui/Reveal";
