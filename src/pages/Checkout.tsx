@@ -9,7 +9,7 @@ import { SmartImage } from "@/components/ui/SmartImage";
 import { EmptyState } from "@/components/ui/states";
 import { Reveal } from "@/components/ui/Reveal";
 import { IconCheck, IconLock, IconTruck } from "@/components/ui/icons";
-import { estimateDelivery, formatPrice } from "@/lib/format";
+import { formatPrice } from "@/lib/format";
 import { cn } from "@/utils/cn";
 
 const STEPS = ["Contact", "Delivery", "Payment", "Review"] as const;
@@ -383,7 +383,7 @@ export function Checkout() {
               </div>
             </div>
             <p className="mt-3 text-[11px] font-light text-espresso/45">
-              Estimated delivery {estimateDelivery()} · Duties and taxes included for EU.
+              Shipping rates, delivery windows, and taxes will be confirmed for your region when checkout is enabled.
             </p>
           </div>
         </aside>
