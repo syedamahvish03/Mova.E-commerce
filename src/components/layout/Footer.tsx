@@ -2,7 +2,6 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import { useShop } from "@/store/ShopContext";
 import { BRAND } from "@/lib/brand";
-import { BRAND } from "@/lib/brand";
 import { COLLECTIONS } from "@/lib/data/collections";
 import { SmartImage } from "@/components/ui/SmartImage";
 import { Reveal } from "@/components/ui/Reveal";
