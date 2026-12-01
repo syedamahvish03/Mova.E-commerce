@@ -218,7 +218,7 @@ interface CatalogState {
   addCollection: (c: Collection) => void;
   updateCollection: (id: string, patch: Partial<Collection>) => void;
   removeCollection: (id: string) => void;
-  updateOrderStatus: (id: string, status: AdminOrderStatus) => void;
+  updateOrderStatus: (id: string, status: AdminOrderStatus) => Promise<void>;
   updateSettings: (patch: Partial<AtelierSettings>) => void;
   resetDemoData: () => void;
 }
@@ -386,21 +386,18 @@ export const useCatalogStore = create<CatalogState>()((set, get) => ({
 
   /* ——— orders & settings ——— */
 
-  updateOrderStatus: (id, status) => {
+  updateOrderStatus: async (id, status) => {
     if (isFirebaseConfigured) {
-      void updateAdminOrderStatusViaApi(id, status)
-        .then((result) => {
-          set((state) => ({
-            orders: state.orders.map((order) => order.id === id
-              ? {
-                  ...order,
-                  status: result.status as AdminOrderStatus,
-                  payment: result.paymentStatus === "paid" ? "paid" : order.payment,
-                }
-              : order),
-          }));
-        })
-        .catch((error) => console.error("[MOVA] Admin order update failed:", error));
+      const result = await updateAdminOrderStatusViaApi(id, status);
+      set((state) => ({
+        orders: state.orders.map((order) => order.id === id
+          ? {
+              ...order,
+              status: result.status as AdminOrderStatus,
+              payment: result.paymentStatus === "paid" ? "paid" : order.payment,
+            }
+          : order),
+      }));
       return;
     }
     set((state) => ({ orders: state.orders.map((order) => (order.id === id ? { ...order, status } : order)) }));
