@@ -381,8 +381,8 @@ export function Checkout() {
                     </p>
                     <p className="mt-3 text-[13px] font-light leading-7 text-espresso/65">
                       {commerceHealth?.cashOnDeliveryConfigured
-                        ? "Your order will be verified by {BRAND.name}'s server, stock will be reserved securely, and payment will be collected on delivery. Online payments will be enabled after a hosted provider is connected."
-                        : "{BRAND.name} will not accept an order until the trusted server, delivery region, shipping rates and payment flow are configured. This page never collects card numbers, expiry dates or security codes."}
+                        ? `Your order will be verified by ${BRAND.name}'s server, stock will be reserved securely, and payment will be collected on delivery. Online payments will be enabled after a hosted provider is connected.`
+                        : `${BRAND.name} will not accept an order until the trusted server, delivery region, shipping rates and payment flow are configured. This page never collects card numbers, expiry dates or security codes.`}
                     </p>
                     <div className="mt-6 grid gap-2 sm:grid-cols-3">
                       {PAYMENT_METHODS.map((method) => {
