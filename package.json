@@ -7,7 +7,8 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "seed:firestore": "tsx scripts/seed-firestore.ts"
+    "seed:firestore": "tsx scripts/seed-firestore.ts",
+    "set:staff-claim": "tsx scripts/set-staff-claim.ts"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.116.0",
