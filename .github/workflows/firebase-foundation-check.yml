@@ -47,6 +47,8 @@ jobs:
         run: npm run check:scripts
       - name: Check commerce API syntax
         run: npm run check:server
+      - name: Test commerce pricing and order transactions
+        run: npm run test:commerce-api
       - name: Set up Java for the Firestore emulator
         uses: actions/setup-java@v4
         with:
