@@ -15,6 +15,8 @@ import { hasBrandAdminClaim } from "./firebaseIdentity";
 import type { Collection, Product } from "../types";
 import type {
   AdminCategory,
+  AdminOrder,
+  AdminOrderStatus,
   AdminProduct,
   AtelierSettings,
 } from "../types/admin";
