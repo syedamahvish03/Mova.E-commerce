@@ -4,13 +4,14 @@ import { SmartImage } from "@/components/ui/SmartImage";
 import { IconStar, IconTrash, IconUpload } from "@/components/ui/icons";
 import { cn } from "@/utils/cn";
 import { isFirebaseConfigured } from "@/lib/firebase";
+import { uploadProductImage } from "@/lib/services/mediaApi";
 
 /* ————————————————————————————————————————————————
    MOVA Atelier · multi-image manager
    Multiple photographs per product: upload, preview,
    primary selection, reorder (drag & arrows), remove.
-   Firebase Spark uses hosted HTTPS image URLs because
-   Cloud Storage is not available on the free plan.
+   Firebase Spark uses an external image CDN. Direct uploads
+   use short-lived server signatures; hosted URLs remain supported.
    ———————————————————————————————————————————————— */
 
 /** Downscale + re-encode to keep local persistence light. */
@@ -68,10 +69,6 @@ export function ImageManager({
   primaryRef.current = primary;
 
   const addFiles = async (files: FileList | File[]) => {
-    if (cloudMode) {
-      pushToast("Direct uploads are unavailable on Firebase Spark", "Add a hosted HTTPS image URL instead", "neutral");
-      return;
-    }
     const list = Array.from(files);
     if (list.length === 0) return;
     setProcessing(true);
@@ -86,17 +83,19 @@ export function ImageManager({
         continue;
       }
       try {
-        const data = await fileToDataUrl(f);
-        const next = [...imagesRef.current, data];
-        onChange(next, primaryRef.current);
+        const imageUrl = cloudMode ? await uploadProductImage(f) : await fileToDataUrl(f);
+        onChange([...imagesRef.current, imageUrl], primaryRef.current);
         added += 1;
-      } catch {
-        pushToast("Couldn't read that image", f.name, "neutral");
+      } catch (error) {
+        pushToast(
+          cloudMode ? "Secure image upload failed" : "Couldn't read that image",
+          error instanceof Error ? error.message : f.name,
+          "neutral"
+        );
       }
     }
     setProcessing(false);
-    if (added > 0)
-      pushToast(`${added} image${added > 1 ? "s" : ""} added`, undefined, "neutral");
+    if (added > 0) pushToast(`${added} image${added > 1 ? "s" : ""} added`, undefined, "success");
   };
 
   const move = (from: number, to: number) => {
@@ -126,7 +125,7 @@ export function ImageManager({
         type="file"
         accept="image/*"
         multiple
-        disabled={cloudMode}
+        disabled={processing}
         className="sr-only"
         onChange={(e) => {
           if (e.target.files) addFiles(e.target.files);
@@ -227,14 +226,14 @@ export function ImageManager({
         <button
           type="button"
           onClick={() => inputRef.current?.click()}
-          disabled={cloudMode || processing}
+          disabled={processing}
           className={cn(
             "flex aspect-square flex-col items-center justify-center gap-2.5 border border-dashed text-espresso/45 transition-colors disabled:cursor-not-allowed disabled:opacity-40",
             dragging ? "border-bronze bg-sand/30" : "border-linedark hover:border-espresso/60 hover:text-espresso"
           )}
         >
           <IconUpload className="h-5 w-5" />
-          <span className="label-caps">{processing ? "Adding…" : cloudMode ? "URL only" : "Add images"}</span>
+          <span className="label-caps">{processing ? "Adding…" : cloudMode ? "Upload images" : "Add images"}</span>
         </button>
       </div>
 
@@ -272,18 +271,16 @@ export function ImageManager({
         <p className="text-[11.5px] font-light text-espresso/50">
           Drag to reorder · the <span className="text-espresso/70">Main</span> image leads the customer gallery.
           {cloudMode
-            ? " Firebase Spark has no Cloud Storage, so use hosted HTTPS image URLs."
+            ? " Secure ImageKit uploads require server credentials; hosted HTTPS image URLs are also supported."
             : " Local image previews are stored in this browser only."}
         </p>
-        {!cloudMode && (
-          <button
+        <button
             type="button"
             onClick={() => inputRef.current?.click()}
             className="label-caps border border-linedark px-4 py-2 text-espresso transition-colors hover:border-espresso"
           >
             Browse files
           </button>
-        )}
       </div>
     </div>
   );
