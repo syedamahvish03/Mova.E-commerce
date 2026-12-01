@@ -60,7 +60,7 @@ The exact schema and indexes must be validated against actual component/service 
 - [x] Test rules for anonymous visitors, customers, brand admin, and developer maintenance identities.
 - [ ] Replace mock auth only after sign-in, signup, password reset, account persistence, and sign-out pass tests.
 - [x] Replace mock order creation with server-verified COD order creation; online payment webhooks remain pending.
-- [ ] Remove the Supabase dependency/module only after proving there are no remaining imports or runtime references.
+- [x] Remove the unused Supabase dependency and legacy client after confirming there were no active runtime imports.
 - [ ] Run typecheck, lint (if configured), and production build; review the branch diff before opening a PR.
 
 ## Free-tier operating limits
