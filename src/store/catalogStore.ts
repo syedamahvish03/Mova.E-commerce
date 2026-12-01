@@ -11,6 +11,7 @@ import type {
 import { DEFAULT_ATELIER_SETTINGS } from "@/lib/types/admin";
 import { CATEGORIES } from "@/lib/data/catalog";
 import { isFirebaseConfigured } from "@/lib/firebase";
+import { readActiveCategories, readPublishedCollections, readPublishedProducts } from "@/lib/services/firestoreCatalog";
 import {
   deleteAdminCategory,
   deleteAdminCollection,
@@ -464,5 +465,22 @@ export async function hydrateAdminCatalogFromFirestore(): Promise<void> {
     orders,
     removedIds: [],
     settings: snapshot.settings,
+  });
+}
+
+
+/** Hydrates the public storefront catalogue from Firestore without exposing drafts. */
+export async function hydratePublicCatalogFromFirestore(): Promise<void> {
+  if (!isFirebaseConfigured) return;
+  const [products, collections, categories] = await Promise.all([
+    readPublishedProducts<AdminProduct>(),
+    readPublishedCollections<Collection>(),
+    readActiveCategories<AdminCategory>(),
+  ]);
+  if (!products || !collections || !categories) return;
+  useCatalogStore.setState({
+    products: products as AdminProduct[],
+    collections: collections as Collection[],
+    categories: categories as AdminCategory[],
   });
 }
