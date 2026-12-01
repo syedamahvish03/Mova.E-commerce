@@ -64,7 +64,7 @@ export async function saveAdminProduct(product: AdminProduct | Product & { statu
   rejectUnsupportedImages(product);
   await setDoc(doc(firestore!, "products", product.id), {
     ...product,
-    status: "status" in product ? product.status ?? "published" : "published",
+    status: "status" in product ? product.status ?? "draft" : "draft",
     updatedAt: serverTimestamp(),
   }, { merge: true });
 }
