@@ -1,0 +1,94 @@
+import { firebaseAuth } from "../firebase";
+import type { Order } from "../types";
+
+const API_BASE = import.meta.env.VITE_COMMERCE_API_URL?.trim().replace(/\/$/, "") ?? "";
+
+export interface CommerceHealth {
+  ok: boolean;
+  firestoreConnected: boolean;
+  service: string;
+  onlinePayments: false;
+  cashOnDeliveryConfigured: boolean;
+  currency: string | null;
+  allowedCountries: string[];
+  shippingRates: { standard: number; express: number } | null;
+  deliveryEstimates: { standard?: string; express?: string } | null;
+}
+
+export interface CheckoutRequest {
+  items: Array<{
+    productId: string;
+    size: string;
+    colorId?: string;
+    quantity: number;
+  }>;
+  shippingAddress: {
+    firstName: string;
+    lastName: string;
+    street: string;
+    city: string;
+    postal: string;
+    country: string;
+    phone: string;
+  };
+  shippingMethod: "standard" | "express";
+  promoCode?: string;
+}
+
+export interface CheckoutQuote {
+  items: Array<{
+    productId: string;
+    name: string;
+    colorName: string;
+    size: string;
+    qty: number;
+    price: number;
+    image: string;
+  }>;
+  subtotal: number;
+  discount: number;
+  shipping: number;
+  tax: number;
+  total: number;
+  currency: string;
+  deliveryEstimate: string;
+}
+
+function requireApiBase(): string {
+  if (!API_BASE) throw new Error("The trusted commerce API has not been configured.");
+  return API_BASE;
+}
+
+async function authenticatedRequest(path: string, body: unknown, idempotencyKey?: string) {
+  const base = requireApiBase();
+  const identity = firebaseAuth?.currentUser;
+  if (!identity) throw new Error("Sign in to continue with secure checkout.");
+  const token = await identity.getIdToken();
+  const response = await fetch(`${base}${path}`, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${token}`,
+      "Content-Type": "application/json",
+      ...(idempotencyKey ? { "Idempotency-Key": idempotencyKey } : {}),
+    },
+    body: JSON.stringify(body),
+  });
+  const result = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(result.error ?? "The commerce service could not complete this request.");
+  return result;
+}
+
+export async function fetchCommerceHealth(): Promise<CommerceHealth | null> {
+  if (!API_BASE) return null;
+  const response = await fetch(`${API_BASE}/health`, { headers: { Accept: "application/json" } });
+  if (!response.ok) throw new Error("The commerce service is not responding.");
+  return response.json() as Promise<CommerceHealth>;
+}
+
+export async function requestCheckoutQuote(request: CheckoutRequest): Promise<CheckoutQuote> {
+  return authenticatedRequest("/api/checkout/quote", request) as Promise<CheckoutQuote>;
+}
+
+export async function createCashOnDeliveryOrder(request: CheckoutRequest): Promise<Order> {
+  return authenticatedRequest("/api/orders", request, crypto.randomUUID()) as Promise<Order>;
+}
