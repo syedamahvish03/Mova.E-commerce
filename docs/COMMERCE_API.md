@@ -8,7 +8,7 @@ The API is a separate Node service so it can run on a free external host without
 - `POST /api/checkout/quote` — verifies published products, size variants, inventory, shipping region, server prices, promotions, shipping, and tax
 - `POST /api/orders` — creates cash-on-delivery orders only when `COD_ENABLED=true`; stock is reserved transactionally and the Idempotency-Key prevents duplicate orders
 - `GET /api/admin/orders` — brand-admin order list
-- `PATCH /api/admin/orders/:orderId/status` — brand-admin fulfilment transitions; cancelling a pre-shipment order restores stock
+- `PATCH /api/admin/orders/:orderId/status` — brand-admin fulfilment transitions; cancelling a pre-shipment order restores stock and each change is written to the protected audit log
 - `POST /api/payments/session` — intentionally returns 503 until an online payment provider is selected and integrated
 
 ## Required server environment
