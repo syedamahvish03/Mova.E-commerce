@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import { useShop } from "@/store/ShopContext";
 import { BRAND } from "@/lib/brand";
+import { BRAND } from "@/lib/brand";
 import { COLLECTIONS } from "@/lib/data/collections";
 import { SmartImage } from "@/components/ui/SmartImage";
 import { Reveal } from "@/components/ui/Reveal";
@@ -89,7 +90,7 @@ export function Footer() {
       {/* Columns */}
       <div className="mx-auto grid max-w-[1440px] gap-12 px-5 py-16 md:grid-cols-2 md:px-10 lg:grid-cols-[1.6fr_1fr_1fr_1fr_1fr]">
         <div className="pr-8">
-          <p className="serif text-2xl font-semibold uppercase tracking-[0.4em]">MOVA</p>
+          <p className="serif text-2xl font-semibold uppercase tracking-[0.4em]">{BRAND.logoUrl ? <img src={BRAND.logoUrl} alt={BRAND.name} className="max-h-8 max-w-[170px] object-contain" /> : BRAND.name}</p>
           <p className="mt-5 max-w-xs text-[13.5px] font-light leading-relaxed text-ivory/60">
             A footwear house with the soul of an atelier. Designed in Porto,
             finished by hand, made for movement — and made to stay.
@@ -139,7 +140,7 @@ export function Footer() {
       {/* Legal */}
       <div className="border-t border-ivory/10">
         <div className="mx-auto flex max-w-[1440px] flex-wrap items-center justify-between gap-4 px-5 py-7 text-[11px] uppercase tracking-[0.18em] text-ivory/40 md:px-10">
-          <p>© 2026 MOVA · Porto — Milan — New York</p>
+          <p>© 2026 {BRAND.name} · Porto — Milan — New York</p>
           <div className="flex gap-6">
             <Link to="/journal" className="transition-colors hover:text-ivory/80">Terms</Link>
             <Link to="/journal" className="transition-colors hover:text-ivory/80">Privacy</Link>
