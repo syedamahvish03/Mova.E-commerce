@@ -82,6 +82,10 @@ export interface AdminOrder {
   shipping: number;
   total: number;
   payment: "paid" | "pending" | "refunded";
+  paymentMethod?: "cash_on_delivery" | "hosted_checkout" | "bank_transfer";
+  discount?: number;
+  tax?: number;
+  currency?: string;
   status: AdminOrderStatus;
   address: string;
   deliveryEstimate: string;
