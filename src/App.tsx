@@ -11,6 +11,9 @@ import { AnimatePresence, motion, MotionConfig } from "framer-motion";
 import { ShopProvider } from "@/store/ShopContext";
 import { AuthProvider } from "@/store/AuthContext";
 import { AdminProvider, RequireAdmin } from "@/store/AdminContext";
+import { DeveloperProvider, RequireDeveloper } from "@/store/DeveloperContext";
+import { MaintenanceAccess } from "@/pages/maintenance/MaintenanceAccess";
+import { MaintenanceDashboard } from "@/pages/maintenance/MaintenanceDashboard";
 import { Header } from "@/components/layout/Header";
 import { Footer } from "@/components/layout/Footer";
 import { BagDrawer } from "@/components/layout/BagDrawer";
@@ -99,6 +102,23 @@ function CustomerRoutes() {
 
 /* ————— Atelier administration (private, separate chrome) ————— */
 
+function DeveloperRoutes() {
+  return (
+    <Routes>
+      <Route path="access" element={<MaintenanceAccess />} />
+      <Route
+        path="/"
+        element={
+          <RequireDeveloper>
+            <MaintenanceDashboard />
+          </RequireDeveloper>
+        }
+      />
+      <Route path="*" element={<Navigate to="/maintenance" replace />} />
+    </Routes>
+  );
+}
+
 function AdminRoutes() {
   return (
     <Routes>
@@ -135,16 +155,19 @@ export default function App() {
     <MotionConfig reducedMotion="user">
       <ShopProvider>
         <AuthProvider>
-          <AdminProvider>
-            <HashRouter>
-              <ScrollToTop />
-              <Routes>
-                <Route path="/admin/*" element={<AdminRoutes />} />
-                <Route path="/*" element={<CustomerRoutes />} />
-              </Routes>
-              <Toasts />
-            </HashRouter>
-          </AdminProvider>
+          <DeveloperProvider>
+            <AdminProvider>
+              <HashRouter>
+                <ScrollToTop />
+                <Routes>
+                  <Route path="/admin/*" element={<AdminRoutes />} />
+                  <Route path="/maintenance/*" element={<DeveloperRoutes />} />
+                  <Route path="/*" element={<CustomerRoutes />} />
+                </Routes>
+                <Toasts />
+              </HashRouter>
+            </AdminProvider>
+          </DeveloperProvider>
         </AuthProvider>
       </ShopProvider>
     </MotionConfig>
