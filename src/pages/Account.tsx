@@ -4,6 +4,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import type { Order, Product } from "@/lib/types";
 import { apiForYou } from "@/lib/services/api";
 import { useShop } from "@/store/ShopContext";
+import { BRAND } from "@/lib/brand";
 import { useAuth } from "@/store/AuthContext";
 import { CATEGORIES, COLOR_FILTERS, OCCASIONS, PRICE_BANDS } from "@/lib/data/catalog";
 import { ProductCard } from "@/components/ui/ProductCard";
@@ -639,7 +640,7 @@ function SettingsSection() {
       <div className="mt-8 space-y-7">
         <div className="flex items-center justify-between border-b border-line pb-6">
           <div>
-            <p className="text-[14px] text-espresso">The MOVA Letter</p>
+            <p className="text-[14px] text-espresso">The {BRAND.name} Letter</p>
             <p className="mt-1 text-[12px] font-light text-espresso/55">One letter a month, no more.</p>
           </div>
           <button
