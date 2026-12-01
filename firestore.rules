@@ -25,12 +25,12 @@ service cloud.firestore {
 
     // Public storefront content: only published records are readable.
     match /products/{productId} {
-      allow read: if resource.data.status == "published" || isStaffReader();
+      allow read: if resource.data.status == "published" || isBrandAdmin();
       allow write: if isBrandAdmin();
     }
 
     match /categories/{categoryId} {
-      allow read: if resource.data.isActive == true || isStaffReader();
+      allow read: if resource.data.isActive == true || isBrandAdmin();
       allow write: if isBrandAdmin();
     }
 
