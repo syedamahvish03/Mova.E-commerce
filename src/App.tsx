@@ -102,22 +102,6 @@ function CustomerRoutes() {
 
 /* ————— Atelier administration (private, separate chrome) ————— */
 
-function DeveloperRoutes() {
-  return (
-    <Routes>
-      <Route path="access" element={<MaintenanceAccess />} />
-      <Route
-        path="/"
-        element={
-          <RequireDeveloper>
-            <MaintenanceDashboard />
-          </RequireDeveloper>
-        }
-      />
-      <Route path="*" element={<Navigate to="/maintenance" replace />} />
-    </Routes>
-  );
-}
 
 function AdminRoutes() {
   return (
@@ -161,7 +145,15 @@ export default function App() {
                 <ScrollToTop />
                 <Routes>
                   <Route path="/admin/*" element={<AdminRoutes />} />
-                  <Route path="/maintenance/*" element={<DeveloperRoutes />} />
+                  <Route path="/maintenance/access" element={<MaintenanceAccess />} />
+                  <Route
+                    path="/maintenance"
+                    element={
+                      <RequireDeveloper>
+                        <MaintenanceDashboard />
+                      </RequireDeveloper>
+                    }
+                  />
                   <Route path="/*" element={<CustomerRoutes />} />
                 </Routes>
                 <Toasts />
