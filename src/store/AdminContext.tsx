@@ -47,8 +47,9 @@ export function AdminProvider({ children }: { children: ReactNode }) {
         const allowed = await hasBrandAdminClaim(identity);
         if (!active) return;
         if (!allowed) {
+          // A normal customer session must not be logged out merely because
+          // the staff-only provider is also observing Firebase Auth.
           setAdmin(null);
-          await signOutIdentity();
           return;
         }
         const email = identity.email ?? "";
