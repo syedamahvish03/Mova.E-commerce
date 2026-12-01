@@ -67,7 +67,11 @@ Replace the example addresses with the intended existing Firebase Auth accounts.
 
 The trusted commerce API is implemented in `server/` and has automated tests for server pricing, inventory, COD orders, idempotency, cancellation/restocking, and fulfilment transitions. It is not yet hosted. The storefront accepts COD orders only when the API is deployed and its health endpoint confirms Firestore and all required store configuration. Online card payments remain disabled until a hosted payment provider and verified webhook are integrated. See [COMMERCE_API.md](./COMMERCE_API.md).
 
-## 5. Current deployment status
+## 5. Brand identity before deployment
+
+The temporary brand is centralized in `src/lib/brand.ts`. Keep `VITE_BRAND_NAME=MOVA` during development. Before deployment, choose the final brand name and approved logo, then update `VITE_BRAND_NAME`, `VITE_BRAND_LOGO_URL`, and `VITE_BRAND_TAGLINE`. Set the server-only `STORE_BRAND_CODE` to the matching short order-reference prefix. The header, footer, admin/maintenance surfaces, page metadata, checkout, journal, and order references read from this configuration; routes and product IDs do not depend on the brand name.
+
+## 6. Current deployment status
 
 Firebase client configuration is optional during development. Without `VITE_FIREBASE_*` values, MOVA continues to use its existing local seeded catalogue, but mock customer authentication is disabled in production builds. Adding Firebase configuration enables the Firestore-backed catalogue, account data, and brand-admin catalogue services. The hidden `/maintenance` route is restricted to a separate developer custom claim.
 
