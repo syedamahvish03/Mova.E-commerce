@@ -9,6 +9,7 @@ import {
   createCashOnDeliveryOrder,
   createCheckoutQuote,
   HttpError,
+  readCommerceConfig,
   updateOrderStatus,
 } from "./orderService.mjs";
 
@@ -95,13 +96,35 @@ function requireBrandAdmin(req, res, next) {
   return next();
 }
 
-app.get("/health", (_req, res) => {
-  res.json({
-    ok: true,
-    service: "mova-commerce-api",
-    onlinePayments: false,
-    cashOnDeliveryConfigured: process.env.COD_ENABLED === "true",
-  });
+app.get("/health", async (_req, res) => {
+  let commerceConfig = null;
+  try {
+    commerceConfig = readCommerceConfig();
+  } catch {
+    commerceConfig = null;
+  }
+  try {
+    await db.collection("products").limit(1).get();
+    return res.json({
+      ok: true,
+      firestoreConnected: true,
+      service: "mova-commerce-api",
+      onlinePayments: false,
+      cashOnDeliveryConfigured: commerceConfig?.codEnabled === true,
+      currency: commerceConfig?.currency ?? null,
+      allowedCountries: commerceConfig?.allowedCountries ?? [],
+      shippingRates: commerceConfig?.shippingRates ?? null,
+      deliveryEstimates: commerceConfig?.deliveryEstimates ?? null,
+    });
+  } catch {
+    return res.status(503).json({
+      ok: false,
+      firestoreConnected: false,
+      service: "mova-commerce-api",
+      onlinePayments: false,
+      cashOnDeliveryConfigured: false,
+    });
+  }
 });
 
 app.post("/api/checkout/quote", checkoutLimiter, authenticate, requireCustomer, async (req, res, next) => {
