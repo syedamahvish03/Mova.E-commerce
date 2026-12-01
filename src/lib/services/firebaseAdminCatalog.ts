@@ -123,7 +123,7 @@ export async function loadAdminOrdersViaApi(): Promise<AdminOrder[]> {
   const identity = firebaseAuth?.currentUser;
   if (!apiBase || !identity) throw new Error("The trusted commerce API is not configured for this deployment.");
   const token = await identity.getIdToken();
-  const response = await fetch(`${apiBase.replace(/\\/$/, "")}/api/admin/orders`, {
+  const response = await fetch(`${apiBase.replace(/\/$/, "")}/api/admin/orders`, {
     headers: { Authorization: `Bearer ${token}`, Accept: "application/json" },
   });
   const result = await response.json().catch(() => ({}));
