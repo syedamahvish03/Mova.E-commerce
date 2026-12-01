@@ -41,7 +41,7 @@ export async function signOutIdentity(): Promise<void> {
 }
 
 export function identityProfile(user: User): IdentityProfile {
-  const parts = (user.displayName ?? "").trim().split(/\\s+/).filter(Boolean);
+  const parts = (user.displayName ?? "").trim().split(/\s+/).filter(Boolean);
   return {
     email: user.email ?? "",
     firstName: parts[0] ?? "",
