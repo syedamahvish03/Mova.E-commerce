@@ -193,6 +193,7 @@ app.patch("/api/admin/orders/:orderId/status", authenticate, requireBrandAdmin, 
       db,
       orderId: String(req.params.orderId),
       status: String(req.body?.status ?? ""),
+      actorUid: req.identity.uid,
     });
     return res.json(result);
   } catch (error) {
