@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
 import { useDeveloper } from "@/store/DeveloperContext";
+import { BRAND } from "@/lib/brand";
 
 export function MaintenanceAccess() {
   const { developer, signIn, loading } = useDeveloper();
@@ -31,7 +32,7 @@ export function MaintenanceAccess() {
   return (
     <main className="flex min-h-screen items-center justify-center bg-[#f6f3ed] px-5 py-12 text-[#302b25]">
       <section className="w-full max-w-md border border-[#d9d1c5] bg-[#fbf9f5] p-8 shadow-sm sm:p-10">
-        <p className="text-[10px] uppercase tracking-[0.28em] text-[#9a7951]">MOVA · Restricted access</p>
+        <p className="text-[10px] uppercase tracking-[0.28em] text-[#9a7951]">{BRAND.name} · Restricted access</p>
         <h1 className="mt-4 font-serif text-3xl font-light">Maintenance portal</h1>
         <p className="mt-3 text-sm leading-6 text-[#756c61]">
           This private area is reserved for the assigned developer account. Brand administration and customer data are not available here.
