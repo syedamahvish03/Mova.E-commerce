@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
+import { BRAND } from "@/lib/brand";
 import { motion } from "framer-motion";
 import type { Product } from "@/lib/types";
 import { PRODUCTS, getProductById } from "@/lib/data/products";
@@ -45,7 +46,7 @@ export function Home() {
   return (
     <div>
       {/* ————— 01 · Arrival ————— */}
-      <section className="relative h-[100svh] min-h-[560px] overflow-hidden" aria-label="MOVA — Autumn Winter campaign">
+      <section className="relative h-[100svh] min-h-[560px] overflow-hidden" aria-label={`${BRAND.name} — Autumn Winter campaign`}>
         <motion.div
           initial={{ scale: 1.08 }}
           animate={{ scale: 1 }}
@@ -54,7 +55,7 @@ export function Home() {
         >
           <SmartImage
             src={heroHome}
-            alt="A woman in a camel coat descending stone steps, MOVA loafers in focus"
+            alt={`A woman in a camel coat descending stone steps, ${BRAND.name} loafers in focus`}
             className="h-full w-full"
             imgClassName="!scale-100"
             eager
@@ -139,7 +140,7 @@ export function Home() {
           </Reveal>
           <Reveal delay={0.18} className="flex flex-col justify-end">
             <p className="text-[15px] font-light leading-[1.95] text-espresso/70">
-              MOVA is a footwear house with the soul of an atelier. Each pair
+              {BRAND.name} is a footwear house with the soul of an atelier. Each pair
               begins in Porto, passes through the hands of craftspeople who
               have spent years learning one gesture, and leaves only when
               nothing more can be removed. The name is ours. The work is shared.
@@ -246,7 +247,7 @@ export function Home() {
             <div className="overflow-hidden">
               <SmartImage
                 src={atelier}
-                alt="An artisan hand-stitching a leather shoe in the MOVA atelier"
+                alt={`An artisan hand-stitching a leather shoe in the ${BRAND.name} atelier`}
                 className="aspect-[4/3] w-full"
                 imgClassName="transition-transform duration-[2000ms] hover:scale-[1.04]"
               />
