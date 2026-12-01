@@ -25,6 +25,10 @@ function parseJsonEnv(name, fallback) {
 
 export function readCommerceConfig({ requireCod = false } = {}) {
   const currency = requiredEnv("STORE_CURRENCY").toUpperCase();
+  const brandCode = (process.env.STORE_BRAND_CODE || "MOVA").trim().toUpperCase();
+  if (!/^[A-Z0-9_-]{2,12}$/.test(brandCode)) {
+    throw new HttpError(503, "STORE_BRAND_CODE must be 2–12 uppercase letters, numbers, hyphens, or underscores.");
+  }
   if (currency !== "EUR") {
     throw new HttpError(503, "The current catalogue is priced in EUR. Configure a currency conversion strategy before accepting another currency.");
   }
@@ -45,6 +49,7 @@ export function readCommerceConfig({ requireCod = false } = {}) {
   if (requireCod && !codEnabled) throw new HttpError(503, "Cash on delivery is not enabled for this store.");
   return {
     currency,
+    brandCode,
     allowedCountries,
     shippingRates,
     taxRateBps,
@@ -213,7 +218,7 @@ export async function createCashOnDeliveryOrder({ db, uid, email, body, idempote
 
   const requestHash = createHash("sha256").update(JSON.stringify(input)).digest("hex");
   const orderId = randomUUID();
-  const orderNumber = `MOVA-${orderId.slice(0, 8).toUpperCase()}`;
+  const orderNumber = `${config.brandCode}-${orderId.slice(0, 8).toUpperCase()}`;
   const userOrderRef = db.doc(`users/${uid}/orders/${orderId}`);
   const globalOrderRef = db.doc(`orders/${orderId}`);
   const idempotencyRef = db.doc(`users/${uid}/idempotency/${idempotencyKey}`);
