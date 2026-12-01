@@ -14,8 +14,8 @@ import { cn } from "@/utils/cn";
 
 /* ————————————————————————————————————————————————
    MOVA · Order tracking
-   Frontend simulation of the logistics journey. Real
-   carrier events replace the mock timeline in Phase 2.
+   Fulfilment status is read from the trusted order record.
+   Dates are estimated milestones, not live carrier scans.
    ———————————————————————————————————————————————— */
 
 const STEPS: { id: OrderStatus; label: string; note: string; offsetDays: number }[] = [
@@ -140,7 +140,7 @@ export function OrderTracking() {
       <Reveal delay={0.1} className="mt-14 border border-line bg-parchment p-7 md:p-10">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
-            <p className="label-caps text-espresso/45">Journey · {order.number}</p>
+            <p className="label-caps text-espresso/45">Estimated journey · {order.number}</p>
             <p className="serif mt-2 text-xl text-espresso">
               {isCancelled ? "Order cancelled" : activeStep.label}
             </p>
@@ -149,11 +149,13 @@ export function OrderTracking() {
           <div className="flex items-center gap-3 border border-linedark bg-ivory px-5 py-3">
             <IconTruck className="h-4 w-4 text-espresso/55" />
             <div>
-              <p className="text-[10.5px] uppercase tracking-[0.18em] text-espresso/60">Atelier Logistics</p>
+              <p className="text-[10.5px] uppercase tracking-[0.18em] text-espresso/60">MOVA order reference</p>
               <p className="text-[12px] font-light text-espresso">Ref. {order.number.replace("MV-", "MOVA-")}</p>
             </div>
           </div>
         </div>
+
+        <p className="mt-3 text-[11px] font-light text-espresso/45">Milestone dates are estimates. The order status is updated by the MOVA atelier; live carrier tracking is not connected yet.</p>
 
         {/* Desktop timeline */}
         <div className="mt-12 hidden md:block">
