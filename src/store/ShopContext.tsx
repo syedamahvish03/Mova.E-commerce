@@ -60,6 +60,7 @@ interface ShopContextValue extends PersistedState {
   touchRecentlyViewed: (id: string) => void;
   placeOrder: (order: Order) => void;
   updateProfile: (patch: Partial<UserProfile>) => void;
+  setAccountId: (uid: string | null) => void;
   pushToast: (message: string, hint?: string, kind?: Toast["kind"]) => void;
   dismissToast: (id: string) => void;
   bagCount: number;
@@ -70,10 +71,22 @@ interface ShopContextValue extends PersistedState {
 const ShopContext = createContext<ShopContextValue | null>(null);
 
 const STORAGE_KEY = "mova-state-v1";
+const GUEST_STORAGE_KEY = `${STORAGE_KEY}:guest`;
 
-const loadState = (): PersistedState => {
+const EMPTY_PROFILE: UserProfile = {
+  firstName: "",
+  lastName: "",
+  email: "",
+  savedSizes: [],
+  addresses: [],
+  preferences: { colors: [], occasions: [], categories: [], budget: "", styles: [] },
+  newsletter: false,
+};
+
+const loadState = (key: string, isCustomerAccount: boolean): PersistedState => {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
+    const raw = localStorage.getItem(key) ??
+      (!isCustomerAccount && key === GUEST_STORAGE_KEY ? localStorage.getItem(STORAGE_KEY) : null);
     if (raw) {
       const parsed = JSON.parse(raw) as PersistedState;
       return {
@@ -81,25 +94,27 @@ const loadState = (): PersistedState => {
         wishlist: parsed.wishlist ?? [],
         savedForLater: parsed.savedForLater ?? [],
         recentlyViewed: parsed.recentlyViewed ?? [],
-        orders: parsed.orders ?? MOCK_ORDERS,
-        profile: { ...MOCK_USER, ...parsed.profile },
+        orders: parsed.orders ?? (isCustomerAccount ? [] : MOCK_ORDERS),
+        profile: { ...(isCustomerAccount ? EMPTY_PROFILE : MOCK_USER), ...parsed.profile },
       };
     }
   } catch {
-    /* fresh state */
+    /* start with a clean account-scoped state */
   }
   return {
     bag: [],
     wishlist: [],
     savedForLater: [],
     recentlyViewed: [],
-    orders: MOCK_ORDERS,
-    profile: MOCK_USER,
+    orders: isCustomerAccount ? [] : MOCK_ORDERS,
+    profile: isCustomerAccount ? EMPTY_PROFILE : MOCK_USER,
   };
 };
 
 export function ShopProvider({ children }: { children: ReactNode }) {
-  const [state, setState] = useState<PersistedState>(loadState);
+  const [accountId, setAccountIdState] = useState<string | null>(null);
+  const [storageKey, setStorageKey] = useState(GUEST_STORAGE_KEY);
+  const [state, setState] = useState<PersistedState>(() => loadState(GUEST_STORAGE_KEY, false));
   const [toasts, setToasts] = useState<Toast[]>([]);
   const [overlays, setOverlays] = useState<Overlays>({
     searchOpen: false,
@@ -109,13 +124,23 @@ export function ShopProvider({ children }: { children: ReactNode }) {
   });
   const toastId = useRef(0);
 
+  const setAccountId = useCallback((uid: string | null) => {
+    setAccountIdState(uid);
+  }, []);
+
+  useEffect(() => {
+    const nextKey = accountId ? `${STORAGE_KEY}:customer:${accountId}` : GUEST_STORAGE_KEY;
+    setState(loadState(nextKey, accountId !== null));
+    setStorageKey(nextKey);
+  }, [accountId]);
+
   useEffect(() => {
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      localStorage.setItem(storageKey, JSON.stringify(state));
     } catch {
       /* storage unavailable */
     }
-  }, [state]);
+  }, [state, storageKey]);
 
   const setOverlay = useCallback((key: keyof Overlays, open: boolean) => {
     setOverlays((o) => ({ ...o, [key]: open }));
@@ -351,6 +376,7 @@ export function ShopProvider({ children }: { children: ReactNode }) {
     touchRecentlyViewed,
     placeOrder,
     updateProfile,
+    setAccountId,
     pushToast,
     dismissToast,
     bagCount,
