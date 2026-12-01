@@ -20,9 +20,9 @@ import {
 
 /* ————————————————————————————————————————————————
    MOVA · client store
-   All state here maps 1:1 onto future API resources
-   (bag, wishlist, orders, profile). Persistence is local
-   for Phase 1 and will be replaced by server sync.
+   Customer state is isolated by Firebase UID and synced to
+   owner-only Firestore paths. Guest state remains local. Orders
+   are read from Firestore and are never client-created here.
    ———————————————————————————————————————————————— */
 
 export interface Toast {
