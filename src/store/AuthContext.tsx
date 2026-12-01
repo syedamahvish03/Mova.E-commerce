@@ -24,6 +24,7 @@ import {
   observeIdentity,
   requestIdentityReset,
   signOutIdentity,
+  syncCustomerProfile,
 } from "@/lib/services/firebaseIdentity";
 import { useShop } from "./ShopContext";
 
@@ -55,6 +56,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           return;
         }
         const profile = identityProfile(identity);
+        void syncCustomerProfile(identity).catch(() => undefined);
         setUser(profile);
         updateProfile({ email: profile.email, firstName: profile.firstName, lastName: profile.lastName });
       } catch {
@@ -81,6 +83,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         await signOutIdentity();
         return { ok: false, errors: { general: "Staff accounts must use the private atelier sign-in." } };
       }
+      const { firebaseAuth } = await import("@/lib/firebase");
+      if (firebaseAuth?.currentUser) void syncCustomerProfile(firebaseAuth.currentUser).catch(() => undefined);
       setUser(profile);
       updateProfile({ email: profile.email, firstName: profile.firstName, lastName: profile.lastName });
       return { ok: true, user: profile };
@@ -101,6 +105,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
     try {
       const profile = await createIdentity(input.email.trim(), input.password, input.firstName, input.lastName);
+      const { firebaseAuth } = await import("@/lib/firebase");
+      if (firebaseAuth?.currentUser) void syncCustomerProfile(firebaseAuth.currentUser).catch(() => undefined);
       setUser(profile);
       updateProfile({ email: profile.email, firstName: profile.firstName, lastName: profile.lastName });
       return { ok: true, user: profile };
