@@ -12,6 +12,7 @@ import { AuthProvider } from "@/store/AuthContext";
 import { AdminProvider, RequireAdmin } from "@/store/AdminContext";
 import { DeveloperProvider, RequireDeveloper } from "@/store/DeveloperContext";
 import { hydratePublicCatalogFromFirestore } from "@/store/catalogStore";
+import { BRAND } from "@/lib/brand";
 import { MaintenanceAccess } from "@/pages/maintenance/MaintenanceAccess";
 import { MaintenanceDashboard } from "@/pages/maintenance/MaintenanceDashboard";
 import { Header } from "@/components/layout/Header";
@@ -44,6 +45,19 @@ import { AdminOrders } from "@/pages/admin/AdminOrders";
 import { CategoriesPage } from "@/pages/admin/CategoriesPage";
 import { CollectionsPage } from "@/pages/admin/CollectionsPage";
 import { SettingsPage } from "@/pages/admin/SettingsPage";
+
+function BrandMetadata() {
+  useEffect(() => {
+    document.title = `${BRAND.name} — Luxury Footwear House`;
+    const description = document.querySelector('meta[name="description"]');
+    description?.setAttribute("content", `${BRAND.name} — ${BRAND.tagline}. Discover the house collection.`);
+    if (BRAND.logoUrl) {
+      const icon = document.querySelector<HTMLLinkElement>('link[rel="icon"]');
+      if (icon) icon.href = BRAND.logoUrl;
+    }
+  }, []);
+  return null;
+}
 
 function CatalogBootstrap() {
   useEffect(() => {
@@ -148,6 +162,7 @@ export default function App() {
           <DeveloperProvider>
             <AdminProvider>
               <HashRouter>
+                <BrandMetadata />
                 <ScrollToTop />
                 <Routes>
                   <Route path="/admin/*" element={<AdminRoutes />} />
