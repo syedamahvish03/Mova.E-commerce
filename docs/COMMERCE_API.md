@@ -5,6 +5,7 @@ The API is a separate Node service so it can run on a free external host without
 ## Current endpoints
 
 - `GET /health` — process health and payment readiness flags
+- `GET /api/admin/media/auth` — brand-admin-only, rate-limited, short-lived ImageKit upload signature (private key never leaves the server)
 - `POST /api/checkout/quote` — verifies published products, size variants, inventory, shipping region, server prices, promotions, shipping, and tax
 - `POST /api/orders` — creates cash-on-delivery orders only when `COD_ENABLED=true`; stock is reserved transactionally and the Idempotency-Key prevents duplicate orders
 - `GET /api/admin/orders` — brand-admin order list
@@ -23,6 +24,7 @@ The API is a separate Node service so it can run on a free external host without
 - `COD_ENABLED=false` — keep disabled until the store's delivery and cash-collection process is configured
 - `PROMO_CODES_JSON` — optional server-owned promotion configuration
 - `DELIVERY_ESTIMATES_JSON` — optional server-owned delivery text
+- `IMAGEKIT_PUBLIC_KEY` and `IMAGEKIT_PRIVATE_KEY` — optional server-only credentials for signed product image uploads
 
 The API currently accepts only cash on delivery. Online payment is not simulated and no card data is collected. Cash on delivery can become available after the API is hosted and the country, tax, shipping and cash-collection settings are verified. Online payments remain disabled until a hosted provider is selected and integrated.
 
@@ -34,3 +36,8 @@ npm run start:api
 ```
 
 The API will refuse to start without `FIREBASE_SERVICE_ACCOUNT_JSON`. Do not paste service-account JSON into chat or commit it.
+
+
+## Optional free image hosting
+
+The admin image manager supports signed direct uploads to ImageKit when its server-side credentials are configured; hosted HTTPS URLs remain available as a fallback. ImageKit's current Forever Free tier lists 3 GB media storage and 20 GB monthly bandwidth. It has fixed limits, so uploads/delivery can stop when the quota is reached; do not add billing or upgrade automatically. See [ImageKit pricing](https://imagekit.io/plans/) and [official upload authentication](https://imagekit.io/docs/integration/javascript). The app keeps the private key on the commerce API only.
