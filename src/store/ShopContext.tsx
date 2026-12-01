@@ -91,7 +91,7 @@ const EMPTY_PROFILE: UserProfile = {
 };
 
 const loadState = (key: string, isCustomerAccount: boolean): PersistedState => {
-  if (isFirebaseConfigured) {
+  if (isFirebaseConfigured && isCustomerAccount) {
     return {
       bag: [],
       wishlist: [],
@@ -111,8 +111,10 @@ const loadState = (key: string, isCustomerAccount: boolean): PersistedState => {
         wishlist: parsed.wishlist ?? [],
         savedForLater: parsed.savedForLater ?? [],
         recentlyViewed: parsed.recentlyViewed ?? [],
-        orders: parsed.orders ?? (isCustomerAccount ? [] : MOCK_ORDERS),
-        profile: { ...(isCustomerAccount ? EMPTY_PROFILE : MOCK_USER), ...parsed.profile },
+        orders: isFirebaseConfigured ? [] : parsed.orders ?? (isCustomerAccount ? [] : MOCK_ORDERS),
+        profile: isFirebaseConfigured
+          ? EMPTY_PROFILE
+          : { ...(isCustomerAccount ? EMPTY_PROFILE : MOCK_USER), ...parsed.profile },
       };
     }
   } catch {
@@ -186,13 +188,16 @@ export function ShopProvider({ children }: { children: ReactNode }) {
   }, [accountId]);
 
   useEffect(() => {
-    if (isFirebaseConfigured) return;
+    if (isFirebaseConfigured && accountId) return;
     try {
-      localStorage.setItem(storageKey, JSON.stringify(state));
+      localStorage.setItem(storageKey, JSON.stringify({
+        ...state,
+        ...(isFirebaseConfigured ? { orders: [], profile: EMPTY_PROFILE } : {}),
+      }));
     } catch {
       /* storage unavailable */
     }
-  }, [state, storageKey]);
+  }, [state, storageKey, accountId]);
 
   useEffect(() => {
     if (!accountId || hydratedAccountId !== accountId) return;
