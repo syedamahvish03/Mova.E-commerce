@@ -170,9 +170,13 @@ test("cancelling an unshipped order restores stock; delivered COD orders are mar
     body: makeRequest(2),
     idempotencyKey: "checkout-cancel-001",
   });
-  await updateOrderStatus({ db, orderId: cancelled.id, status: "cancelled" });
+  await updateOrderStatus({ db, orderId: cancelled.id, status: "cancelled", actorUid: "brand-admin-1" });
   assert.equal(db.store.get("products/p01").inventory["42"], 5);
   assert.equal(db.store.get(`users/customer-1/orders/${cancelled.id}`).status, "cancelled");
+  const cancellationAudit = [...db.store.entries()].find(([path]) => path.startsWith("auditEvents/"));
+  assert.equal(cancellationAudit?.[1].actorUid, "brand-admin-1");
+  assert.equal(cancellationAudit?.[1].from, "confirmed");
+  assert.equal(cancellationAudit?.[1].to, "cancelled");
 
   const delivered = await createCashOnDeliveryOrder({
     db,
