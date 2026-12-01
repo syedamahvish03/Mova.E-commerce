@@ -24,7 +24,7 @@
 - **Brand admin:** trusted business operator; can manage catalogue and brand settings. This role must be assigned only by a trusted server using Firebase Admin SDK custom claims.
 - **Developer maintenance:** separate technical role; it can read system diagnostics only. It cannot read unpublished catalogue data, customer records, orders, or business settings and cannot manage products or prices.
 - No public admin/developer signup and no client-side role assignment.
-- The initial rules deny writes to orders and audit events. Trusted server endpoints must validate prices, stock, promotions, ownership, and payment status before creating orders or changing order status.
+- The browser rules deny writes to orders and audit events. The trusted Admin SDK API performs server-side order creation and status changes, while clients can read only their own order records.
 
 ## Trusted commerce API foundation (implemented; deployment pending)
 
@@ -44,24 +44,30 @@ Never collect or store card numbers or CVC values in MOVA. Use a hosted payment 
 
 ## Planned Firestore collections
 
-The eventual schema will use stable document IDs and preserve the current catalogue IDs/slugs:
-- `products`, `categories`, `collections`, `editorials`
-- `users/{uid}` with `addresses`, `cart`, `wishlist`, and `orders` subcollections
-- server-managed `promotions`, `inventory`, `auditEvents`, and `systemDiagnostics`
+The implemented schema uses stable document IDs and preserves the current catalogue IDs/slugs:
+- Top-level `products`, `categories`, `collections`, and `editorials`
+- `users/{uid}` with `addresses`, `cart`, `wishlist`, `savedForLater`, and read-only `orders` subcollections
+- `adminSettings/global`, protected `auditEvents`, and developer-readable `systemDiagnostics`
+- Per-size inventory is stored on each product document and updated transactionally; promotions and shipping/tax configuration are server-owned environment settings for this phase.
 
-The exact schema and indexes must be validated against actual component/service usage before migrating data. Do not bulk-import or overwrite records as part of this foundation commit.
+The seed script is idempotent, defaults to dry-run, preserves IDs/slugs/variants/prices, normalizes local image imports to stable hosted image URLs, and skips existing documents. It has not yet been run against a real Firebase project.
 
-## Migration checklist (not yet performed)
+## Migration checklist
 
-- [ ] Inventory all current mock service functions and all imports of the legacy Supabase module.
-- [ ] Finalize document field mapping from existing TypeScript types and admin forms.
-- [ ] Export/backup source data and record expected counts.
-- [ ] Implement an idempotent dry-run importer preserving IDs, slugs, image URLs, variants, and EUR prices.
+- [ ] Finish the audit of remaining mock services (the Curator and recommendation/personalisation functions are still local/mock).
+- [x] Map Firestore fields to the existing TypeScript product, collection, category, editorial, customer, and order models.
+- [ ] Export/backup source data and record expected counts before the first real Firebase seed.
+- [x] Implement an idempotent dry-run seed preserving IDs, slugs, variants, EUR prices, and stable image URLs.
+- [x] Load published products, collections, and categories from Firestore in the storefront; keep unpublished catalogue records private.
+- [x] Sync signed-in customer carts, wishlists, saved-for-later items, addresses, profiles, and read-only order history to owner-scoped Firestore paths.
 - [x] Test rules for anonymous visitors, customers, brand admin, and developer maintenance identities.
-- [ ] Replace mock auth only after sign-in, signup, password reset, account persistence, and sign-out pass tests.
-- [x] Replace mock order creation with server-verified COD order creation; online payment webhooks remain pending.
+- [ ] Complete end-to-end Firebase Auth tests against a real test project (email sign-in, signup, password reset, account persistence, and sign-out).
+- [x] Replace mock order creation with server-verified COD order creation; online payment provider/webhooks remain pending.
 - [x] Remove the unused Supabase dependency and legacy client after confirming there were no active runtime imports.
-- [ ] Run typecheck, lint (if configured), and production build; review the branch diff before opening a PR.
+- [x] Add CI checks for script/storefront TypeScript, seed module loading, commerce transaction tests, Firestore security rules, and production build.
+- [ ] Review the final branch diff and open a pull request after all remaining launch blockers are resolved.
+
+No Firebase project has been created or modified, no Firestore data has been seeded, and no service has been deployed.
 
 ## Free-tier operating limits
 
