@@ -12,6 +12,7 @@ import { doc, serverTimestamp, setDoc } from "firebase/firestore";
 import { firebaseAuth, firestore } from "../firebase";
 
 export interface IdentityProfile {
+  uid: string;
   email: string;
   firstName: string;
   lastName: string;
@@ -64,6 +65,7 @@ export async function syncCustomerProfile(user: User): Promise<void> {
 export function identityProfile(user: User): IdentityProfile {
   const parts = (user.displayName ?? "").trim().split(/\s+/).filter(Boolean);
   return {
+    uid: user.uid,
     email: user.email ?? "",
     firstName: parts[0] ?? "",
     lastName: parts.slice(1).join(" "),
@@ -80,7 +82,7 @@ export async function createIdentity(
   const credential = await createUserWithEmailAndPassword(firebaseAuth, email, password);
   const displayName = [firstName.trim(), lastName.trim()].filter(Boolean).join(" ");
   await updateProfile(credential.user, { displayName });
-  return { email: credential.user.email ?? email, firstName: firstName.trim(), lastName: lastName.trim() };
+  return { uid: credential.user.uid, email: credential.user.email ?? email, firstName: firstName.trim(), lastName: lastName.trim() };
 }
 
 export async function authenticateIdentity(
