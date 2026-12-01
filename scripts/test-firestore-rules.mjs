@@ -51,7 +51,7 @@ try {
   }, { merge: true }));
   await assertSucceeds(setDoc(doc(adminDb, "adminSettings", "global"), { currency: "EUR" }));
 
-  await assertSucceeds(getDoc(doc(developerDb, "products", "draft")));
+  await assertFails(getDoc(doc(developerDb, "products", "draft")));
   await assertSucceeds(getDoc(doc(developerDb, "systemDiagnostics", "health")));
   await assertFails(setDoc(doc(developerDb, "products", "developer-write"), {
     name: "Must be blocked",
