@@ -17,6 +17,7 @@ import {
   IconTag,
 } from "@/components/ui/icons";
 import { cn } from "@/utils/cn";
+import { BRAND } from "@/lib/brand";
 
 /* ————————————————————————————————————————————————
    MOVA Atelier · administration shell
@@ -98,7 +99,7 @@ export function AdminShell() {
       {/* Desktop sidebar */}
       <aside className="sticky top-0 hidden h-screen w-60 shrink-0 flex-col border-r border-espresso/10 bg-bark text-ivory lg:flex">
         <div className="border-b border-ivory/10 px-6 py-7">
-          <p className="serif text-xl font-semibold uppercase tracking-[0.38em]">MOVA</p>
+          <p className="serif text-xl font-semibold uppercase tracking-[0.38em]">{BRAND.logoUrl ? <img src={BRAND.logoUrl} alt={BRAND.name} className="max-h-7 max-w-[150px] object-contain" /> : BRAND.name}</p>
           <p className="label-caps mt-1.5 text-ivory/45">Atelier administration</p>
         </div>
         <div className="flex-1 overflow-y-auto px-3 py-6">{navLinks}</div>
@@ -135,7 +136,7 @@ export function AdminShell() {
               <IconMenu className="h-[18px] w-[18px]" />
             </button>
             <div>
-              <p className="label-caps text-espresso/45">MOVA Atelier</p>
+              <p className="label-caps text-espresso/45">{BRAND.name} Atelier</p>
               <p className="serif text-lg font-medium leading-tight text-espresso">
                 {section?.label ?? "Administration"}
               </p>
@@ -196,7 +197,7 @@ export function AdminShell() {
             >
               <div className="flex items-center justify-between border-b border-ivory/10 px-5 py-5">
                 <div>
-                  <p className="serif text-lg font-semibold uppercase tracking-[0.38em]">MOVA</p>
+                  <p className="serif text-lg font-semibold uppercase tracking-[0.38em]">{BRAND.logoUrl ? <img src={BRAND.logoUrl} alt={BRAND.name} className="max-h-6 max-w-[140px] object-contain" /> : BRAND.name}</p>
                   <p className="label-caps mt-1 text-ivory/45">Atelier administration</p>
                 </div>
                 <button
