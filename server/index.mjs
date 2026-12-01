@@ -1,0 +1,201 @@
+import express from "express";
+import cors from "cors";
+import helmet from "helmet";
+import rateLimit from "express-rate-limit";
+import { cert, getApps, initializeApp } from "firebase-admin/app";
+import { getAuth } from "firebase-admin/auth";
+import { FieldValue, getFirestore } from "firebase-admin/firestore";
+import {
+  createCashOnDeliveryOrder,
+  createCheckoutQuote,
+  HttpError,
+  updateOrderStatus,
+} from "./orderService.mjs";
+
+function initializeFirebaseAdmin() {
+  const raw = process.env.FIREBASE_SERVICE_ACCOUNT_JSON;
+  if (!raw) throw new Error("FIREBASE_SERVICE_ACCOUNT_JSON is required by the commerce API.");
+  let serviceAccount;
+  try {
+    serviceAccount = JSON.parse(raw);
+  } catch {
+    throw new Error("FIREBASE_SERVICE_ACCOUNT_JSON must contain valid JSON.");
+  }
+  if (!serviceAccount.project_id || !serviceAccount.private_key || !serviceAccount.client_email) {
+    throw new Error("FIREBASE_SERVICE_ACCOUNT_JSON is missing required service-account fields.");
+  }
+  const app = getApps()[0] ?? initializeApp({
+    credential: cert(serviceAccount),
+    projectId: serviceAccount.project_id,
+  });
+  return { auth: getAuth(app), db: getFirestore(app) };
+}
+
+const { auth, db } = initializeFirebaseAdmin();
+const app = express();
+const port = Number(process.env.PORT ?? 8787);
+const isProduction = process.env.NODE_ENV === "production";
+const origins = (process.env.APP_ORIGINS ?? (isProduction ? "" : "http://localhost:5173"))
+  .split(",")
+  .map((origin) => origin.trim())
+  .filter(Boolean);
+
+if (isProduction && origins.length === 0) {
+  throw new Error("APP_ORIGINS must contain the exact storefront origin in production.");
+}
+
+app.disable("x-powered-by");
+app.use(helmet());
+app.use(cors({
+  origin(origin, callback) {
+    if (!origin || origins.includes(origin)) return callback(null, true);
+    return callback(new Error("Origin is not allowed by the commerce API."));
+  },
+  methods: ["GET", "POST", "PATCH", "OPTIONS"],
+  allowedHeaders: ["Authorization", "Content-Type", "Idempotency-Key"],
+}));
+app.use(express.json({ limit: "32kb" }));
+app.use(rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 120,
+  standardHeaders: "draft-8",
+  legacyHeaders: false,
+}));
+
+const checkoutLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 20,
+  standardHeaders: "draft-8",
+  legacyHeaders: false,
+});
+
+async function authenticate(req, res, next) {
+  const header = req.headers.authorization ?? "";
+  const match = header.match(/^Bearer\s+(.+)$/i);
+  if (!match) return res.status(401).json({ error: "Sign in to continue." });
+  try {
+    req.identity = await auth.verifyIdToken(match[1], true);
+    return next();
+  } catch {
+    return res.status(401).json({ error: "Your session is invalid or has expired. Please sign in again." });
+  }
+}
+
+function requireCustomer(req, res, next) {
+  if (req.identity?.brandAdmin === true || req.identity?.developer === true) {
+    return res.status(403).json({ error: "A customer account is required for checkout." });
+  }
+  return next();
+}
+
+function requireBrandAdmin(req, res, next) {
+  if (req.identity?.brandAdmin !== true) {
+    return res.status(403).json({ error: "Brand-admin access is required." });
+  }
+  return next();
+}
+
+app.get("/health", (_req, res) => {
+  res.json({
+    ok: true,
+    service: "mova-commerce-api",
+    onlinePayments: false,
+    cashOnDeliveryConfigured: process.env.COD_ENABLED === "true",
+  });
+});
+
+app.post("/api/checkout/quote", checkoutLimiter, authenticate, requireCustomer, async (req, res, next) => {
+  try {
+    const quote = await createCheckoutQuote(db, req.body);
+    return res.json(quote);
+  } catch (error) {
+    return next(error);
+  }
+});
+
+app.post("/api/orders", checkoutLimiter, authenticate, requireCustomer, async (req, res, next) => {
+  try {
+    const order = await createCashOnDeliveryOrder({
+      db,
+      uid: req.identity.uid,
+      email: req.identity.email ?? "",
+      body: req.body,
+      idempotencyKey: req.headers["idempotency-key"],
+    });
+    return res.status(201).json(order);
+  } catch (error) {
+    return next(error);
+  }
+});
+
+app.get("/api/admin/orders", authenticate, requireBrandAdmin, async (_req, res, next) => {
+  try {
+    const snapshot = await db.collection("orders").orderBy("placedAt", "desc").limit(100).get();
+    const orders = snapshot.docs.map((document) => {
+      const order = document.data();
+      const address = order.address ?? {};
+      const addressText = [
+        address.street,
+        address.city,
+        address.postal,
+        address.country,
+      ].filter(Boolean).join(", ");
+      return {
+        id: document.id,
+        number: String(order.number ?? document.id),
+        placedAt: String(order.placedAt ?? ""),
+        customer: {
+          name: [address.firstName, address.lastName].filter(Boolean).join(" "),
+          email: String(order.customerEmail ?? ""),
+        },
+        items: Array.isArray(order.items) ? order.items : [],
+        subtotal: Number(order.subtotal ?? 0),
+        shipping: Number(order.shipping ?? 0),
+        total: Number(order.total ?? 0),
+        payment: order.paymentStatus === "paid" ? "paid" : "pending",
+        status: String(order.status ?? "confirmed"),
+        address: addressText,
+        deliveryEstimate: String(order.deliveryEstimate ?? ""),
+      };
+    });
+    return res.json({ orders });
+  } catch (error) {
+    return next(error);
+  }
+});
+
+app.patch("/api/admin/orders/:orderId/status", authenticate, requireBrandAdmin, async (req, res, next) => {
+  try {
+    const result = await updateOrderStatus({
+      db,
+      orderId: String(req.params.orderId),
+      status: String(req.body?.status ?? ""),
+    });
+    return res.json(result);
+  } catch (error) {
+    return next(error);
+  }
+});
+
+app.post("/api/payments/session", authenticate, requireCustomer, (_req, res) => {
+  return res.status(503).json({
+    error: "Online payment is not enabled yet. No payment or order has been created.",
+  });
+});
+
+app.use((_req, res) => res.status(404).json({ error: "API route not found." }));
+
+app.use((error, _req, res, _next) => {
+  if (error instanceof HttpError) {
+    return res.status(error.status).json({ error: error.message });
+  }
+  if (error?.message === "Origin is not allowed by the commerce API.") {
+    return res.status(403).json({ error: error.message });
+  }
+  console.error("MOVA commerce API request failed:", error?.name ?? "UnknownError");
+  return res.status(500).json({ error: "The request could not be completed. Please try again." });
+});
+
+app.listen(port, () => {
+  console.log(`MOVA commerce API listening on port ${port}`);
+});
