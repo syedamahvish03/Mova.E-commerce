@@ -12,7 +12,7 @@ import {
 import { firebaseAuth, firestore } from "../firebase";
 import type { UserProfile } from "../types";
 
-export type CustomerWritableCollection = "cart" | "wishlist" | "addresses";
+export type CustomerWritableCollection = "cart" | "wishlist" | "addresses" | "savedForLater";
 export type CustomerReadableCollection = CustomerWritableCollection | "orders";
 
 export type CustomerRecord<T extends object = Record<string, unknown>> = T & {
