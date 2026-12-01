@@ -128,7 +128,7 @@ test("COD order creation reserves stock and is idempotent", async () => {
     db,
     uid: "customer-1",
     email: "customer@example.test",
-    input,
+    body,
     idempotencyKey: "checkout-key-001",
   });
 
@@ -142,7 +142,7 @@ test("COD order creation reserves stock and is idempotent", async () => {
     db,
     uid: "customer-1",
     email: "customer@example.test",
-    input,
+    body,
     idempotencyKey: "checkout-key-001",
   });
   assert.equal(retry.id, first.id);
