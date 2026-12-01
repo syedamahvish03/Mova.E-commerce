@@ -19,6 +19,7 @@ import {
   readPublishedCollections,
   readPublishedEditorials,
   readPublishedProducts,
+  withInventoryAvailability,
 } from "./firestoreCatalog";
 
 /* ————————————————————————————————————————————————
@@ -35,7 +36,7 @@ const delay = (ms = 420) => new Promise((r) => setTimeout(r, ms));
 export const apiFetchProducts = async (): Promise<Product[]> => {
   const remote = await readPublishedProducts<Product>();
   if (remote !== null) {
-    return remote.map(({ id, ...product }) => ({ ...product, id }) as Product);
+    return remote.map(({ id, ...product }) => withInventoryAvailability({ ...product, id }) as Product);
   }
   await delay();
   return [...getLiveProducts()];
