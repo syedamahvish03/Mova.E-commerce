@@ -182,6 +182,7 @@ app.get("/api/admin/orders", authenticate, requireBrandAdmin, async (_req, res, 
         currency: String(order.currency ?? "EUR"),
         status: String(order.status ?? "confirmed"),
         address: addressText,
+        phone: String(address.phone ?? ""),
         deliveryEstimate: String(order.deliveryEstimate ?? ""),
       };
     });
