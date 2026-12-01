@@ -1,0 +1,189 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import {
+  createCashOnDeliveryOrder,
+  createCheckoutQuote,
+  HttpError,
+  updateOrderStatus,
+} from "../server/orderService.mjs";
+
+process.env.STORE_CURRENCY = "EUR";
+process.env.ALLOWED_SHIPPING_COUNTRIES = "IN";
+process.env.SHIPPING_RATES_JSON = JSON.stringify({ standard: 5, express: 15 });
+process.env.TAX_RATE_BPS = "1000";
+process.env.COD_ENABLED = "true";
+process.env.PROMO_CODES_JSON = JSON.stringify({
+  MOVA10: { active: true, type: "percent", value: 10 },
+});
+process.env.DELIVERY_ESTIMATES_JSON = JSON.stringify({
+  standard: "3–5 working days",
+  express: "1–2 working days",
+});
+
+class FakeReference {
+  constructor(path, store) {
+    this.path = path;
+    this.id = path.split("/").at(-1);
+    this.store = store;
+  }
+  async get() {
+    const value = this.store.get(this.path);
+    return { exists: value !== undefined, id: this.id, data: () => value };
+  }
+}
+
+class FakeFirestore {
+  constructor(initial = {}) {
+    this.store = new Map(Object.entries(initial));
+  }
+  doc(path) {
+    return new FakeReference(path, this.store);
+  }
+  collection(name) {
+    return { doc: (id) => this.doc(`${name}/${id}`) };
+  }
+  async runTransaction(callback) {
+    const writes = [];
+    const transaction = {
+      get: async (reference) => {
+        const value = this.store.get(reference.path);
+        return { exists: value !== undefined, id: reference.id, data: () => value };
+      },
+      create: (reference, value) => writes.push({ kind: "create", path: reference.path, value }),
+      update: (reference, value) => writes.push({ kind: "update", path: reference.path, value }),
+    };
+    const result = await callback(transaction);
+    for (const write of writes) {
+      if (write.kind === "create") {
+        if (this.store.has(write.path)) throw new Error("already exists");
+        this.store.set(write.path, structuredClone(write.value));
+      } else {
+        const current = this.store.get(write.path);
+        if (!current) throw new Error("missing document");
+        this.store.set(write.path, { ...current, ...structuredClone(write.value) });
+      }
+    }
+    return result;
+  }
+}
+
+const product = {
+  id: "p01",
+  name: "Test Atelier Shoe",
+  slug: "test-atelier-shoe",
+  status: "published",
+  price: 100,
+  sizes: ["42", "43"],
+  colors: [{ id: "black", name: "Black" }],
+  images: ["https://images.example.test/shoe.jpg"],
+  inventory: { "42": 5, "43": 1 },
+};
+
+const makeRequest = (quantity = 2) => ({
+  items: [{ productId: "p01", size: "42", colorId: "black", quantity, price: 0.01 }],
+  shippingAddress: {
+    firstName: "Test",
+    lastName: "Customer",
+    street: "1 Test Street",
+    city: "Hyderabad",
+    postal: "500001",
+    country: "IN",
+    phone: "+910000000000",
+  },
+  shippingMethod: "standard",
+  promoCode: "MOVA10",
+});
+
+test("checkout quote uses Firestore prices, stock, shipping and tax", async () => {
+  const db = new FakeFirestore({ "products/p01": product });
+  const quote = await createCheckoutQuote({ db, uid: "customer-1", input: makeRequest(2) });
+
+  assert.equal(quote.subtotal, 200);
+  assert.equal(quote.discount, 20);
+  assert.equal(quote.shipping, 5);
+  assert.equal(quote.tax, 18.5);
+  assert.equal(quote.total, 203.5);
+  assert.equal(quote.currency, "EUR");
+  assert.equal(quote.items[0].price, 100);
+});
+
+test("checkout quote rejects unavailable stock and unapproved shipping countries", async () => {
+  const db = new FakeFirestore({ "products/p01": product });
+  await assert.rejects(
+    createCheckoutQuote({ db, uid: "customer-1", input: makeRequest(6) }),
+    (error) => error instanceof HttpError && error.status === 409,
+  );
+  const invalidCountry = makeRequest(1);
+  invalidCountry.shippingAddress.country = "US";
+  await assert.rejects(
+    createCheckoutQuote({ db, uid: "customer-1", input: invalidCountry }),
+    (error) => error instanceof HttpError && error.status === 400,
+  );
+});
+
+test("COD order creation reserves stock and is idempotent", async () => {
+  const db = new FakeFirestore({ "products/p01": product });
+  const input = makeRequest(2);
+  const first = await createCashOnDeliveryOrder({
+    db,
+    uid: "customer-1",
+    email: "customer@example.test",
+    input,
+    idempotencyKey: "checkout-key-001",
+  });
+
+  assert.equal(first.status, "confirmed");
+  assert.equal(first.paymentMethod, "cash_on_delivery");
+  assert.equal(db.store.get("products/p01").inventory["42"], 3);
+  assert.ok(db.store.has(`users/customer-1/orders/${first.id}`));
+  assert.ok(db.store.has(`orders/${first.id}`));
+
+  const retry = await createCashOnDeliveryOrder({
+    db,
+    uid: "customer-1",
+    email: "customer@example.test",
+    input,
+    idempotencyKey: "checkout-key-001",
+  });
+  assert.equal(retry.id, first.id);
+  assert.equal(retry.reused, true);
+  assert.equal(db.store.get("products/p01").inventory["42"], 3);
+
+  await assert.rejects(
+    createCashOnDeliveryOrder({
+      db,
+      uid: "customer-1",
+      email: "customer@example.test",
+      input: makeRequest(1),
+      idempotencyKey: "checkout-key-001",
+    }),
+    (error) => error instanceof HttpError && error.status === 409,
+  );
+});
+
+test("cancelling an unshipped order restores stock; delivered COD orders are marked paid", async () => {
+  const db = new FakeFirestore({ "products/p01": product });
+  const cancelled = await createCashOnDeliveryOrder({
+    db,
+    uid: "customer-1",
+    email: "customer@example.test",
+    input: makeRequest(2),
+    idempotencyKey: "checkout-cancel-001",
+  });
+  await updateOrderStatus({ db, orderId: cancelled.id, status: "cancelled" });
+  assert.equal(db.store.get("products/p01").inventory["42"], 5);
+  assert.equal(db.store.get(`users/customer-1/orders/${cancelled.id}`).status, "cancelled");
+
+  const delivered = await createCashOnDeliveryOrder({
+    db,
+    uid: "customer-2",
+    email: "customer2@example.test",
+    input: makeRequest(1),
+    idempotencyKey: "checkout-deliver-001",
+  });
+  await updateOrderStatus({ db, orderId: delivered.id, status: "processing" });
+  await updateOrderStatus({ db, orderId: delivered.id, status: "shipped" });
+  const completed = await updateOrderStatus({ db, orderId: delivered.id, status: "delivered" });
+  assert.equal(completed.paymentStatus, "paid");
+  assert.equal(db.store.get(`users/customer-2/orders/${delivered.id}`).paymentStatus, "paid");
+});
