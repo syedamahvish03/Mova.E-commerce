@@ -83,7 +83,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         await signOutIdentity();
         return { ok: false, errors: { general: "Staff accounts must use the private atelier sign-in." } };
       }
-      const { firebaseAuth } = await import("@/lib/firebase");
       if (firebaseAuth?.currentUser) void syncCustomerProfile(firebaseAuth.currentUser).catch(() => undefined);
       setUser(profile);
       updateProfile({ email: profile.email, firstName: profile.firstName, lastName: profile.lastName });
