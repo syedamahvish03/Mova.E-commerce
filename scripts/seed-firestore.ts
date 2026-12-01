@@ -82,7 +82,7 @@ const records: SeedRecord[] = [
     id: item.id,
     data: {
       ...item,
-      image: /^https?:\/\//i.test(item.image)
+      image: item.image.startsWith("https://") || item.image.startsWith("http://")
         ? item.image
         : products.find((product: Product) => item.productIds.includes(product.id))?.images[0] ?? products[0]?.images[0] ?? "",
       status: "published",
