@@ -19,6 +19,7 @@ import {
   authenticateIdentity,
   createIdentity,
   identityErrorMessage,
+  hasStaffClaim,
   identityProfile,
   observeIdentity,
   requestIdentityReset,
@@ -49,7 +50,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         return;
       }
       try {
-        const { hasStaffClaim } = await import("@/lib/services/firebaseIdentity");
         if (await hasStaffClaim(identity)) {
           setUser(null);
           return;
@@ -75,6 +75,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
     try {
       const profile = await authenticateIdentity(email.trim(), password);
+      const { firebaseAuth } = await import("@/lib/firebase");
+      const identity = firebaseAuth?.currentUser;
+      if (identity && await hasStaffClaim(identity)) {
+        await signOutIdentity();
+        return { ok: false, errors: { general: "Staff accounts must use the private atelier sign-in." } };
+      }
       setUser(profile);
       updateProfile({ email: profile.email, firstName: profile.firstName, lastName: profile.lastName });
       return { ok: true, user: profile };
