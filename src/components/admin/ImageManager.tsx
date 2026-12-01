@@ -74,8 +74,8 @@ export function ImageManager({
     setProcessing(true);
     let added = 0;
     for (const f of list) {
-      if (!f.type.startsWith("image/")) {
-        pushToast("Only images can be added", f.name, "neutral");
+      if (!["image/jpeg", "image/png", "image/webp", "image/avif", "image/gif"].includes(f.type)) {
+        pushToast("Use a JPEG, PNG, WebP or GIF image", f.name, "neutral");
         continue;
       }
       if (f.size > 8 * 1024 * 1024) {
