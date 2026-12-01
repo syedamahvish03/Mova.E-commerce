@@ -57,7 +57,7 @@ export function JournalStory() {
         </Reveal>
         <Reveal delay={0.22}>
           <p className="label-caps mt-8 text-espresso/40">
-            By the House of MOVA · {story.date}
+            By the House of {BRAND.name} · {story.date}
           </p>
         </Reveal>
       </header>
