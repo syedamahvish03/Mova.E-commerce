@@ -49,7 +49,14 @@ const records: SeedRecord[] = [
   ...products.map((product) => ({
     collection: "products",
     id: product.id,
-    data: { ...product, status: "published" },
+    data: {
+      ...product,
+      status: "draft",
+      sku: `MV-${product.id.toUpperCase()}`,
+      inventory: Object.fromEntries(product.sizes.map((size) => [size, 0])),
+      bestseller: product.isSignature ?? false,
+      lastUpdated: new Date().toISOString(),
+    },
   })),
   ...collections.map((item) => ({
     collection: "collections",
