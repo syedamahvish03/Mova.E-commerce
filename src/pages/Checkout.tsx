@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { AnimatePresence, motion } from "framer-motion";
 import { getProductById } from "@/lib/data/products";
@@ -70,6 +70,7 @@ export function Checkout() {
   const [quoteError, setQuoteError] = useState("");
   const [isPlacing, setIsPlacing] = useState(false);
   const [placedOrder, setPlacedOrder] = useState<Order | null>(null);
+  const idempotencyRef = useRef<{ fingerprint: string; key: string } | null>(null);
 
   const shippingMethods = SHIPPING_METHODS.map((method) => ({
     ...method,
@@ -186,7 +187,12 @@ export function Checkout() {
     if (!checkoutReady || !serverQuote || isPlacing) return;
     setIsPlacing(true);
     try {
-      const order = await createCashOnDeliveryOrder(checkoutRequest);
+      const fingerprint = JSON.stringify(checkoutRequest);
+      if (!idempotencyRef.current || idempotencyRef.current.fingerprint !== fingerprint) {
+        idempotencyRef.current = { fingerprint, key: crypto.randomUUID() };
+      }
+      const order = await createCashOnDeliveryOrder(checkoutRequest, idempotencyRef.current.key);
+      idempotencyRef.current = null;
       placeOrder(order);
       setPlacedOrder(order);
       pushToast("Order placed", `Your order ${order.number} has been confirmed.`, "success");
