@@ -10,6 +10,7 @@ import {
 } from "react";
 import type { BagItem, Order, Product, UserProfile } from "../lib/types";
 import { getProductById } from "../lib/data/products";
+import { isFirebaseConfigured } from "../lib/firebase";
 import { MOCK_ORDERS, MOCK_USER } from "../lib/data/mockClient";
 import {
   readCustomerProfile,
@@ -90,6 +91,16 @@ const EMPTY_PROFILE: UserProfile = {
 };
 
 const loadState = (key: string, isCustomerAccount: boolean): PersistedState => {
+  if (isFirebaseConfigured) {
+    return {
+      bag: [],
+      wishlist: [],
+      savedForLater: [],
+      recentlyViewed: [],
+      orders: [],
+      profile: EMPTY_PROFILE,
+    };
+  }
   try {
     const raw = localStorage.getItem(key) ??
       (!isCustomerAccount && key === GUEST_STORAGE_KEY ? localStorage.getItem(STORAGE_KEY) : null);
@@ -148,15 +159,17 @@ export function ShopProvider({ children }: { children: ReactNode }) {
     void Promise.all([
       readCustomerRecords<BagItem>(accountId, "cart"),
       readCustomerRecords<{ productId: string }>(accountId, "wishlist"),
+      readCustomerRecords<{ productId: string }>(accountId, "savedForLater"),
       readCustomerRecords<Order>(accountId, "orders"),
       readCustomerRecords<UserProfile["addresses"][number]>(accountId, "addresses"),
       readCustomerProfile(accountId),
-    ]).then(([remoteBag, remoteWishlist, remoteOrders, remoteAddresses, remoteProfile]) => {
+    ]).then(([remoteBag, remoteWishlist, remoteSavedForLater, remoteOrders, remoteAddresses, remoteProfile]) => {
       if (!active) return;
       setState((current) => ({
         ...current,
         bag: remoteBag.map(({ id, ...item }) => ({ ...item, key: item.key || id }) as BagItem),
         wishlist: remoteWishlist.map((item) => item.productId || item.id),
+        savedForLater: remoteSavedForLater.map((item) => item.productId || item.id),
         orders: remoteOrders.map(({ id, ...order }) => ({ ...order, id }) as Order),
         profile: {
           ...current.profile,
@@ -173,6 +186,7 @@ export function ShopProvider({ children }: { children: ReactNode }) {
   }, [accountId]);
 
   useEffect(() => {
+    if (isFirebaseConfigured) return;
     try {
       localStorage.setItem(storageKey, JSON.stringify(state));
     } catch {
@@ -186,6 +200,7 @@ export function ShopProvider({ children }: { children: ReactNode }) {
     const uid = accountId;
     const bagSnapshot = state.bag.map((item) => ({ id: item.key, ...item }));
     const wishlistSnapshot = state.wishlist.map((productId) => ({ id: productId, productId }));
+    const savedForLaterSnapshot = state.savedForLater.map((productId) => ({ id: productId, productId }));
     const addressSnapshot = state.profile.addresses.map((address) => ({ ...address }));
 
     cloudSyncQueue.current = cloudSyncQueue.current
@@ -195,6 +210,7 @@ export function ShopProvider({ children }: { children: ReactNode }) {
         await Promise.all([
           replaceCustomerRecords(uid, "cart", bagSnapshot),
           replaceCustomerRecords(uid, "wishlist", wishlistSnapshot),
+          replaceCustomerRecords(uid, "savedForLater", savedForLaterSnapshot),
           replaceCustomerRecords(uid, "addresses", addressSnapshot),
           saveCustomerProfile(uid, state.profile),
         ]);
@@ -202,7 +218,7 @@ export function ShopProvider({ children }: { children: ReactNode }) {
       .catch(() => {
         // Local persistence remains available if Firestore is temporarily unreachable.
       });
-  }, [accountId, hydratedAccountId, state.bag, state.wishlist]);
+  }, [accountId, hydratedAccountId, state.bag, state.wishlist, state.savedForLater, state.profile]);
 
   const setOverlay = useCallback((key: keyof Overlays, open: boolean) => {
     setOverlays((o) => ({ ...o, [key]: open }));
