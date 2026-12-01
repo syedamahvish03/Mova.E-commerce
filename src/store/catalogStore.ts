@@ -11,7 +11,7 @@ import type {
 import { DEFAULT_ATELIER_SETTINGS } from "@/lib/types/admin";
 import { CATEGORIES } from "@/lib/data/catalog";
 import { isFirebaseConfigured } from "@/lib/firebase";
-import { readActiveCategories, readPublishedCollections, readPublishedProducts } from "@/lib/services/firestoreCatalog";
+import { readActiveCategories, readPublishedCollections, readPublishedProducts, withInventoryAvailability } from "@/lib/services/firestoreCatalog";
 import {
   deleteAdminCategory,
   deleteAdminCollection,
@@ -480,7 +480,7 @@ export async function hydratePublicCatalogFromFirestore(): Promise<void> {
   ]);
   if (!products || !collections || !categories) return;
   useCatalogStore.setState({
-    products: products as unknown as AdminProduct[],
+    products: products.map((product) => withInventoryAvailability(product)) as unknown as AdminProduct[],
     collections: collections as unknown as Collection[],
     categories: categories as unknown as AdminCategory[],
   });
