@@ -9,8 +9,8 @@ import { isFirebaseConfigured } from "@/lib/firebase";
    MOVA Atelier · multi-image manager
    Multiple photographs per product: upload, preview,
    primary selection, reorder (drag & arrows), remove.
-   Phase 1 stores images as local data URLs; Phase 2
-   swaps them for Supabase Storage uploads.
+   Firebase Spark uses hosted HTTPS image URLs because
+   Cloud Storage is not available on the free plan.
    ———————————————————————————————————————————————— */
 
 /** Downscale + re-encode to keep local persistence light. */
