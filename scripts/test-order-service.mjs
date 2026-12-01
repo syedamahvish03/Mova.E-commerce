@@ -193,3 +193,34 @@ test("cancelling an unshipped order restores stock; delivered COD orders are mar
   assert.equal(completed.paymentStatus, "paid");
   assert.equal(db.store.get(`users/customer-2/orders/${delivered.id}`).paymentStatus, "paid");
 });
+
+
+test("made-to-order footwear can be ordered without stock reservation", async () => {
+  const madeToOrderProduct = {
+    ...product,
+    id: "p02",
+    slug: "made-to-order-shoe",
+    availability: "made-to-order",
+    madeToOrder: true,
+    inventory: { "42": 0 },
+  };
+  const db = new FakeFirestore({ "products/p02": madeToOrderProduct });
+  const input = makeRequest(1);
+  input.items[0].productId = "p02";
+
+  const quote = await createCheckoutQuote({ db, uid: "customer-3", input });
+  assert.equal(quote.items[0].productId, "p02");
+
+  const order = await createCashOnDeliveryOrder({
+    db,
+    uid: "customer-3",
+    email: "customer3@example.test",
+    input,
+    idempotencyKey: "checkout-made-to-order-001",
+  });
+  assert.equal(order.status, "confirmed");
+  assert.equal(db.store.get("products/p02").inventory["42"], 0);
+
+  await updateOrderStatus({ db, orderId: order.id, status: "cancelled", actorUid: "brand-admin-1" });
+  assert.equal(db.store.get("products/p02").inventory["42"], 0);
+});
