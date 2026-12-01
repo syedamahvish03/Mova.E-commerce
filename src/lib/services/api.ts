@@ -15,6 +15,11 @@ import { getCollection, getLiveCollections } from "../data/collections";
 import { useCatalogStore } from "../../store/catalogStore";
 import { EDITORIALS, getStory } from "../data/editorials";
 import { MOCK_USER } from "../data/mockClient";
+import {
+  readPublishedCollections,
+  readPublishedEditorials,
+  readPublishedProducts,
+} from "./firestoreCatalog";
 
 /* ————————————————————————————————————————————————
    MOVA · service layer
@@ -28,6 +33,10 @@ const delay = (ms = 420) => new Promise((r) => setTimeout(r, ms));
 /* ——— Catalogue ——— */
 
 export const apiFetchProducts = async (): Promise<Product[]> => {
+  const remote = await readPublishedProducts<Product>();
+  if (remote !== null) {
+    return remote.map(({ id, ...product }) => ({ ...product, id }) as Product);
+  }
   await delay();
   return [...getLiveProducts()];
 };
@@ -35,11 +44,15 @@ export const apiFetchProducts = async (): Promise<Product[]> => {
 export const apiFetchProduct = async (
   slug: string
 ): Promise<Product | null> => {
-  await delay(300);
-  return getLiveProducts().find((p) => p.slug === slug) ?? null;
+  const products = await apiFetchProducts();
+  return products.find((p) => p.slug === slug) ?? null;
 };
 
 export const apiFetchCollections = async (): Promise<Collection[]> => {
+  const remote = await readPublishedCollections<Collection>();
+  if (remote !== null) {
+    return remote.map(({ id, ...item }) => ({ ...item, id }) as Collection);
+  }
   await delay(320);
   return [...getLiveCollections()];
 };
@@ -47,11 +60,15 @@ export const apiFetchCollections = async (): Promise<Collection[]> => {
 export const apiFetchCollection = async (
   slug: string
 ): Promise<Collection | null> => {
-  await delay(280);
-  return getCollection(slug) ?? null;
+  const collections = await apiFetchCollections();
+  return collections.find((item) => item.slug === slug) ?? null;
 };
 
 export const apiFetchStories = async (): Promise<EditorialStory[]> => {
+  const remote = await readPublishedEditorials<EditorialStory>();
+  if (remote !== null) {
+    return remote.map(({ id, ...story }) => ({ ...story, id }) as EditorialStory);
+  }
   await delay(320);
   return [...EDITORIALS];
 };
@@ -59,8 +76,8 @@ export const apiFetchStories = async (): Promise<EditorialStory[]> => {
 export const apiFetchStory = async (
   slug: string
 ): Promise<EditorialStory | null> => {
-  await delay(280);
-  return getStory(slug) ?? null;
+  const stories = await apiFetchStories();
+  return stories.find((item) => item.slug === slug) ?? null;
 };
 
 /* ——— Filtering & sorting (client-side for Phase 1; becomes query params later) ——— */
@@ -153,7 +170,6 @@ export const apiSearchCatalog = async (
   q: string,
   _signal?: AbortSignal
 ): Promise<SearchResults> => {
-  await delay(300);
   const query = q.trim();
   if (!query) {
     return {
@@ -170,7 +186,11 @@ export const apiSearchCatalog = async (
     ([, o]) => o
   );
   const natural = occasions.length > 0;
-  const live = getLiveProducts();
+  const [live, liveCollections, liveStories] = await Promise.all([
+    apiFetchProducts(),
+    apiFetchCollections(),
+    apiFetchStories(),
+  ]);
 
   let products = live.filter(
     (p) =>
@@ -202,12 +222,12 @@ export const apiSearchCatalog = async (
     }
   }
 
-  const collections = getLiveCollections().filter(
+  const collections = liveCollections.filter(
     (c) =>
       c.name.toLowerCase().includes(lower) ||
       c.description.toLowerCase().includes(lower)
   );
-  const stories = EDITORIALS.filter(
+  const stories = liveStories.filter(
     (s) =>
       s.title.toLowerCase().includes(lower) ||
       s.dek.toLowerCase().includes(lower) ||
