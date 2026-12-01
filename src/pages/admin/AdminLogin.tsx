@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Link, Navigate, useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
 import { useAdmin } from "@/store/AdminContext";
+import { BRAND } from "@/lib/brand";
 import { SmartImage } from "@/components/ui/SmartImage";
 import { IconEye, IconEyeOff, IconLock, IconStore } from "@/components/ui/icons";
 import { cn } from "@/utils/cn";
@@ -52,7 +53,7 @@ export function AdminLogin() {
         <SmartImage src={atelierImg} alt="" className="h-full w-full" />
         <div className="absolute inset-0 bg-gradient-to-t from-ink/70 via-ink/20 to-ink/30" />
         <div className="absolute inset-x-0 bottom-0 p-12 text-ivory">
-          <p className="label-luxe text-ivory/70">MOVA Atelier · Administration</p>
+          <p className="label-luxe text-ivory/70">{BRAND.name} Atelier · Administration</p>
           <p className="serif mt-4 max-w-md text-3xl font-light italic leading-[1.35]">
             “The house runs on what the customer never sees. This is where it
             begins.”
@@ -112,7 +113,7 @@ export function AdminLogin() {
                     "mt-2 w-full border bg-parchment px-4 py-3.5 text-[14px] font-light text-espresso placeholder:text-espresso/35 focus:border-espresso focus:outline-none",
                     errors.email ? "border-[#9a4b3a]" : "border-linedark"
                   )}
-                  placeholder="admin@mova.com"
+                  placeholder="owner@yourbrand.com"
                 />
                 {errors.email && (
                   <p className="mt-1.5 text-[11.5px] font-light text-[#8a4030]">{errors.email}</p>
@@ -170,12 +171,12 @@ export function AdminLogin() {
             <div className="mt-7 border border-line bg-parchment px-5 py-4">
               <p className="label-caps text-espresso/45">Secure staff access</p>
               <p className="mt-1.5 text-[12.5px] font-light leading-relaxed text-espresso/60">
-                Access is restricted to accounts provisioned by the MOVA owner. Customer accounts cannot enter the atelier, and staff roles cannot be assigned from this screen.
+                Access is restricted to accounts provisioned by the {BRAND.name} owner. Customer accounts cannot enter the atelier, and staff roles cannot be assigned from this screen.
               </p>
             </div>
 
             <p className="mt-8 flex items-center justify-center gap-2.5 text-[11px] font-light text-espresso/45">
-              <IconLock className="h-3.5 w-3.5" /> Atelier access · MOVA administration
+              <IconLock className="h-3.5 w-3.5" /> Atelier access · {BRAND.name} administration
             </p>
           </motion.div>
         </div>
