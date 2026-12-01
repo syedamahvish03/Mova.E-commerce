@@ -1,9 +1,12 @@
 import {
   collection,
+  collectionGroup,
   deleteDoc,
   doc,
   getDoc,
   getDocs,
+  orderBy,
+  query,
   serverTimestamp,
   setDoc,
 } from "firebase/firestore";
@@ -110,4 +113,24 @@ export async function saveAdminSettings(settings: AtelierSettings): Promise<void
     ...settings,
     updatedAt: serverTimestamp(),
   }, { merge: true });
+}
+
+
+export async function updateAdminOrderStatusViaApi(orderId: string, status: AdminOrderStatus) {
+  await assertBrandAdmin();
+  const apiBase = import.meta.env.VITE_COMMERCE_API_URL?.trim();
+  const identity = firebaseAuth?.currentUser;
+  if (!apiBase || !identity) throw new Error("The trusted commerce API is not configured for this deployment.");
+  const token = await identity.getIdToken();
+  const response = await fetch(`${apiBase.replace(/\/$/, "")}/api/admin/orders/${encodeURIComponent(orderId)}/status`, {
+    method: "PATCH",
+    headers: {
+      Authorization: `Bearer ${token}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({ status }),
+  });
+  const result = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(result.error ?? "The order status could not be updated.");
+  return result;
 }
