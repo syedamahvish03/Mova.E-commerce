@@ -125,8 +125,8 @@ const loadState = (key: string, isCustomerAccount: boolean): PersistedState => {
     wishlist: [],
     savedForLater: [],
     recentlyViewed: [],
-    orders: isCustomerAccount ? [] : MOCK_ORDERS,
-    profile: isCustomerAccount ? EMPTY_PROFILE : MOCK_USER,
+    orders: isFirebaseConfigured || isCustomerAccount ? [] : MOCK_ORDERS,
+    profile: isFirebaseConfigured || isCustomerAccount ? EMPTY_PROFILE : MOCK_USER,
   };
 };
 
