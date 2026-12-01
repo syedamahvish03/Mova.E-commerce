@@ -1,0 +1,279 @@
+import { randomUUID } from "node:crypto";
+
+export class HttpError extends Error {
+  constructor(status, message) {
+    super(message);
+    this.status = status;
+  }
+}
+
+function requiredEnv(name) {
+  const value = process.env[name]?.trim();
+  if (!value) throw new HttpError(503, `Commerce configuration is incomplete: ${name}.`);
+  return value;
+}
+
+function parseJsonEnv(name, fallback) {
+  const raw = process.env[name];
+  if (!raw) return fallback;
+  try {
+    return JSON.parse(raw);
+  } catch {
+    throw new HttpError(503, `Commerce configuration ${name} must be valid JSON.`);
+  }
+}
+
+export function readCommerceConfig({ requireCod = false } = {}) {
+  const currency = requiredEnv("STORE_CURRENCY").toUpperCase();
+  const allowedCountries = requiredEnv("ALLOWED_SHIPPING_COUNTRIES")
+    .split(",")
+    .map((value) => value.trim().toUpperCase())
+    .filter(Boolean);
+  const shippingRates = parseJsonEnv("SHIPPING_RATES_JSON", null);
+  if (!shippingRates || !Number.isFinite(Number(shippingRates.standard)) || !Number.isFinite(Number(shippingRates.express))) {
+    throw new HttpError(503, "SHIPPING_RATES_JSON must define numeric standard and express rates.");
+  }
+  const taxRateBpsRaw = requiredEnv("TAX_RATE_BPS");
+  const taxRateBps = Number(taxRateBpsRaw);
+  if (!Number.isInteger(taxRateBps) || taxRateBps < 0 || taxRateBps > 10000) {
+    throw new HttpError(503, "TAX_RATE_BPS must be an integer from 0 to 10000.");
+  }
+  const codEnabled = process.env.COD_ENABLED === "true";
+  if (requireCod && !codEnabled) throw new HttpError(503, "Cash on delivery is not enabled for this store.");
+  return {
+    currency,
+    allowedCountries,
+    shippingRates,
+    taxRateBps,
+    codEnabled,
+    promoCodes: parseJsonEnv("PROMO_CODES_JSON", {}),
+    deliveryEstimates: parseJsonEnv("DELIVERY_ESTIMATES_JSON", {
+      standard: "Delivery estimate to be confirmed",
+      express: "Delivery estimate to be confirmed",
+    }),
+  };
+}
+
+export function validateCheckoutInput(body) {
+  if (!body || !Array.isArray(body.items) || body.items.length < 1 || body.items.length > 30) {
+    throw new HttpError(400, "Add between 1 and 30 items to your bag.");
+  }
+  const items = body.items.map((item) => {
+    const productId = String(item?.productId ?? "").trim();
+    const size = String(item?.size ?? "").trim();
+    const quantity = Number(item?.quantity ?? item?.qty);
+    const colorId = item?.colorId == null ? "" : String(item.colorId).trim();
+    if (!/^[A-Za-z0-9_-]{1,100}$/.test(productId)) throw new HttpError(400, "A cart item has an invalid product ID.");
+    if (!size || size.length > 40) throw new HttpError(400, "Choose a valid size for every item.");
+    if (!Number.isInteger(quantity) || quantity < 1 || quantity > 10) throw new HttpError(400, "Item quantity must be between 1 and 10.");
+    return { productId, size, quantity, colorId };
+  });
+
+  const address = body.shippingAddress ?? body.address;
+  const shippingAddress = {
+    firstName: String(address?.firstName ?? "").trim(),
+    lastName: String(address?.lastName ?? "").trim(),
+    street: String(address?.street ?? address?.line1 ?? "").trim(),
+    city: String(address?.city ?? "").trim(),
+    postal: String(address?.postal ?? address?.postalCode ?? "").trim(),
+    country: String(address?.country ?? "").trim().toUpperCase(),
+    phone: String(address?.phone ?? "").trim(),
+  };
+  if (Object.values(shippingAddress).some((value) => !value)) {
+    throw new HttpError(400, "Complete every required shipping-address field.");
+  }
+  if (shippingAddress.country.length > 80 || shippingAddress.street.length > 180) {
+    throw new HttpError(400, "The shipping address is too long.");
+  }
+
+  const shippingMethod = String(body.shippingMethod ?? "standard");
+  if (shippingMethod !== "standard" && shippingMethod !== "express") {
+    throw new HttpError(400, "Choose a supported shipping method.");
+  }
+  const promoCode = String(body.promoCode ?? "").trim().toUpperCase().slice(0, 32);
+  return { items, shippingAddress, shippingMethod, promoCode };
+}
+
+function computeQuote(input, products, config) {
+  if (!config.allowedCountries.includes(input.shippingAddress.country)) {
+    throw new HttpError(400, "We do not currently ship to the selected country.");
+  }
+
+  const lines = [];
+  const requestedStock = new Map();
+  let subtotalCents = 0;
+
+  for (const item of input.items) {
+    const product = products.get(item.productId);
+    if (!product || product.status !== "published") {
+      throw new HttpError(409, "One of the selected products is no longer available.");
+    }
+    if (!Array.isArray(product.sizes) || !product.sizes.includes(item.size)) {
+      throw new HttpError(409, `${product.name ?? "A product"} is not available in the selected size.`);
+    }
+    const colors = Array.isArray(product.colors) ? product.colors : [];
+    const selectedColor = item.colorId
+      ? colors.find((color) => color.id === item.colorId)
+      : colors[0];
+    if (item.colorId && !selectedColor) throw new HttpError(409, "One of the selected product colours is no longer available.");
+
+    const unitPriceCents = Math.round(Number(product.price) * 100);
+    if (!Number.isFinite(unitPriceCents) || unitPriceCents < 0) {
+      throw new HttpError(409, "A product has an invalid catalogue price.");
+    }
+    const stockKey = `${item.productId}::${item.size}`;
+    requestedStock.set(stockKey, (requestedStock.get(stockKey) ?? 0) + item.quantity);
+    const image = Array.isArray(product.images) ? String(product.images[0] ?? "") : "";
+    const line = {
+      productId: item.productId,
+      name: String(product.name ?? "MOVA footwear"),
+      colorName: String(selectedColor?.name ?? "Selected colour"),
+      size: item.size,
+      qty: item.quantity,
+      price: unitPriceCents / 100,
+      image,
+    };
+    lines.push(line);
+    subtotalCents += unitPriceCents * item.quantity;
+  }
+
+  for (const [stockKey, quantity] of requestedStock) {
+    const [productId, size] = stockKey.split("::");
+    const product = products.get(productId);
+    const available = Number(product?.inventory?.[size] ?? 0);
+    if (!Number.isInteger(available) || available < quantity) {
+      throw new HttpError(409, `Insufficient stock for ${product?.name ?? "a selected product"} in size ${size}.`);
+    }
+  }
+
+  let discountCents = 0;
+  if (input.promoCode) {
+    const promotion = config.promoCodes[input.promoCode];
+    if (!promotion || promotion.active !== true) throw new HttpError(400, "This promotion code is not valid.");
+    if (promotion.type === "percent") {
+      const percent = Number(promotion.value);
+      if (!Number.isFinite(percent) || percent <= 0 || percent > 100) throw new HttpError(503, "A promotion is configured incorrectly.");
+      discountCents = Math.round(subtotalCents * percent / 100);
+    } else if (promotion.type === "fixed") {
+      const fixedCents = Math.round(Number(promotion.value) * 100);
+      if (!Number.isFinite(fixedCents) || fixedCents < 0) throw new HttpError(503, "A promotion is configured incorrectly.");
+      discountCents = Math.min(subtotalCents, fixedCents);
+    } else {
+      throw new HttpError(503, "A promotion is configured incorrectly.");
+    }
+  }
+
+  const shippingCents = Math.round(Number(config.shippingRates[input.shippingMethod]) * 100);
+  if (!Number.isFinite(shippingCents) || shippingCents < 0) throw new HttpError(503, "A shipping rate is configured incorrectly.");
+  const taxableCents = Math.max(0, subtotalCents - discountCents + shippingCents);
+  const taxCents = Math.round(taxableCents * config.taxRateBps / 10000);
+  const totalCents = taxableCents + taxCents;
+
+  return {
+    items: lines,
+    subtotal: subtotalCents / 100,
+    discount: discountCents / 100,
+    shipping: shippingCents / 100,
+    tax: taxCents / 100,
+    total: totalCents / 100,
+    currency: config.currency,
+    deliveryEstimate: String(config.deliveryEstimates[input.shippingMethod] ?? "Delivery estimate to be confirmed"),
+  };
+}
+
+async function readProducts(db, items) {
+  const ids = [...new Set(items.map((item) => item.productId))];
+  const snapshots = await Promise.all(ids.map((id) => db.collection("products").doc(id).get()));
+  const products = new Map();
+  snapshots.forEach((snapshot, index) => {
+    if (snapshot.exists) products.set(ids[index], snapshot.data());
+  });
+  return products;
+}
+
+export async function createCheckoutQuote(db, body) {
+  const input = validateCheckoutInput(body);
+  const config = readCommerceConfig();
+  const products = await readProducts(db, input.items);
+  return computeQuote(input, products, config);
+}
+
+export async function createCashOnDeliveryOrder({ db, uid, email, body, idempotencyKey }) {
+  const input = validateCheckoutInput(body);
+  const config = readCommerceConfig({ requireCod: true });
+  if (!/^[A-Za-z0-9_-]{12,100}$/.test(String(idempotencyKey ?? ""))) {
+    throw new HttpError(400, "A valid Idempotency-Key header is required.");
+  }
+
+  const orderId = randomUUID();
+  const orderNumber = `MOVA-${orderId.slice(0, 8).toUpperCase()}`;
+  const userOrderRef = db.doc(`users/${uid}/orders/${orderId}`);
+  const globalOrderRef = db.doc(`orders/${orderId}`);
+  const idempotencyRef = db.doc(`users/${uid}/idempotency/${idempotencyKey}`);
+  const uniqueProductIds = [...new Set(input.items.map((item) => item.productId))];
+
+  return db.runTransaction(async (transaction) => {
+    const existingIdempotency = await transaction.get(idempotencyRef);
+    if (existingIdempotency.exists) {
+      const existingOrderId = existingIdempotency.data().orderId;
+      const existingOrderRef = db.doc(`users/${uid}/orders/${existingOrderId}`);
+      const existingOrder = await transaction.get(existingOrderRef);
+      if (existingOrder.exists) return { ...existingOrder.data(), reused: true };
+      throw new HttpError(409, "The previous order request is still being reconciled. Please contact support.");
+    }
+
+    const productRefs = uniqueProductIds.map((id) => db.doc(`products/${id}`));
+    const productSnapshots = await Promise.all(productRefs.map((ref) => transaction.get(ref)));
+    const products = new Map();
+    productSnapshots.forEach((snapshot, index) => {
+      if (snapshot.exists) products.set(uniqueProductIds[index], snapshot.data());
+    });
+    const quote = computeQuote(input, products, config);
+
+    const stockUpdates = new Map();
+    for (const item of input.items) {
+      const current = stockUpdates.get(item.productId) ?? { ...products.get(item.productId).inventory };
+      current[item.size] = Number(current[item.size] ?? 0) - item.quantity;
+      stockUpdates.set(item.productId, current);
+    }
+
+    const now = new Date().toISOString();
+    const address = {
+      id: randomUUID(),
+      label: "Delivery",
+      ...input.shippingAddress,
+    };
+    const order = {
+      id: orderId,
+      uid,
+      number: orderNumber,
+      placedAt: now,
+      status: "confirmed",
+      items: quote.items,
+      subtotal: quote.subtotal,
+      shipping: quote.shipping,
+      discount: quote.discount,
+      tax: quote.tax,
+      total: quote.total,
+      currency: quote.currency,
+      address,
+      deliveryEstimate: quote.deliveryEstimate,
+      customerEmail: String(email ?? ""),
+      paymentMethod: "cash_on_delivery",
+      paymentStatus: "pending",
+      createdAt: now,
+      updatedAt: now,
+    };
+
+    for (const [productId, inventory] of stockUpdates) {
+      transaction.update(db.doc(`products/${productId}`), {
+        inventory,
+        lastUpdated: now,
+      });
+    }
+    transaction.create(userOrderRef, order);
+    transaction.create(globalOrderRef, order);
+    transaction.create(idempotencyRef, { orderId, createdAt: now });
+    return order;
+  });
+}
