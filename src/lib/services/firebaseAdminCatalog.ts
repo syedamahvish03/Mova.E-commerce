@@ -60,7 +60,7 @@ export async function loadAdminCatalogFromFirestore(): Promise<AdminCatalogSnaps
       ? { ...DEFAULT_ATELIER_SETTINGS, ...settings.data() }
       : DEFAULT_ATELIER_SETTINGS,
     orders: [],
-  }; };
+  };
 }
 
 export async function saveAdminProduct(product: AdminProduct | Product & { status?: string }): Promise<void> {
