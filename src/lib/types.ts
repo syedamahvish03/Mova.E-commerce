@@ -135,7 +135,11 @@ export interface Order {
   subtotal: number;
   shipping: number;
   discount: number;
+  tax?: number;
   total: number;
+  currency?: string;
+  paymentMethod?: "cash_on_delivery" | "hosted_checkout" | "bank_transfer";
+  paymentStatus?: "pending" | "paid" | "refunded";
   address: Address;
   deliveryEstimate: string;
 }
