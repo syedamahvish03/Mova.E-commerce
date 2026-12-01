@@ -45,5 +45,12 @@ jobs:
           fi
       - name: Type-check Firebase scripts
         run: npm run check:scripts
+      - name: Set up Java for the Firestore emulator
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - name: Test Firestore security rules
+        run: npx firebase emulators:exec --only firestore --project demo-mova-rules "npm run test:firestore-rules"
       - name: Build storefront
         run: npm run build
