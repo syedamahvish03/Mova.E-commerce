@@ -47,6 +47,8 @@ jobs:
         run: npm run check:scripts
       - name: Type-check the complete storefront
         run: npm run check:types
+      - name: Test Vite seed module loading
+        run: npm run test:seed-loader
       - name: Check commerce API syntax
         run: npm run check:server
       - name: Test commerce pricing and order transactions
