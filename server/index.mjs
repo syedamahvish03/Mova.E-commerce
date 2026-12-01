@@ -1,3 +1,4 @@
+import { createHmac, randomUUID } from "node:crypto";
 import express from "express";
 import cors from "cors";
 import helmet from "helmet";
@@ -204,6 +205,18 @@ app.patch("/api/admin/orders/:orderId/status", authenticate, requireBrandAdmin, 
   } catch (error) {
     return next(error);
   }
+});
+
+app.get("/api/admin/media/auth", authenticate, requireBrandAdmin, (_req, res) => {
+  const publicKey = process.env.IMAGEKIT_PUBLIC_KEY?.trim();
+  const privateKey = process.env.IMAGEKIT_PRIVATE_KEY;
+  if (!publicKey || !privateKey) {
+    return res.status(503).json({ error: "Secure image uploads are not configured. Add the ImageKit server credentials or use a hosted HTTPS image URL." });
+  }
+  const token = randomUUID();
+  const expire = Math.floor(Date.now() / 1000) + 30 * 60;
+  const signature = createHmac("sha1", privateKey).update(token + expire).digest("hex");
+  return res.json({ token, expire, signature, publicKey });
 });
 
 app.post("/api/payments/session", authenticate, requireCustomer, (_req, res) => {
