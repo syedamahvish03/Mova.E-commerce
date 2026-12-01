@@ -96,7 +96,7 @@ const makeRequest = (quantity = 2) => ({
 
 test("checkout quote uses Firestore prices, stock, shipping and tax", async () => {
   const db = new FakeFirestore({ "products/p01": product });
-  const quote = await createCheckoutQuote({ db, uid: "customer-1", input: makeRequest(2) });
+  const quote = await createCheckoutQuote(db, makeRequest(2));
 
   assert.equal(quote.subtotal, 200);
   assert.equal(quote.discount, 20);
@@ -110,13 +110,13 @@ test("checkout quote uses Firestore prices, stock, shipping and tax", async () =
 test("checkout quote rejects unavailable stock and unapproved shipping countries", async () => {
   const db = new FakeFirestore({ "products/p01": product });
   await assert.rejects(
-    createCheckoutQuote({ db, uid: "customer-1", input: makeRequest(6) }),
+    createCheckoutQuote(db, makeRequest(6)),
     (error) => error instanceof HttpError && error.status === 409,
   );
   const invalidCountry = makeRequest(1);
   invalidCountry.shippingAddress.country = "US";
   await assert.rejects(
-    createCheckoutQuote({ db, uid: "customer-1", input: invalidCountry }),
+    createCheckoutQuote(db, invalidCountry),
     (error) => error instanceof HttpError && error.status === 400,
   );
 });
@@ -154,7 +154,7 @@ test("COD order creation reserves stock and is idempotent", async () => {
       db,
       uid: "customer-1",
       email: "customer@example.test",
-      input: makeRequest(1),
+      body: makeRequest(1),
       idempotencyKey: "checkout-key-001",
     }),
     (error) => error instanceof HttpError && error.status === 409,
