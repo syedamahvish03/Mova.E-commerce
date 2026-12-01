@@ -14,7 +14,7 @@ import {
   type AuthResult,
   type SignUpInput,
 } from "@/lib/services/api";
-import { isFirebaseConfigured } from "@/lib/firebase";
+import { firebaseAuth, isFirebaseConfigured } from "@/lib/firebase";
 import {
   authenticateIdentity,
   createIdentity,
@@ -41,29 +41,33 @@ const AuthContext = createContext<AuthContextValue | null>(null);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<AuthUser | null>(null);
-  const { updateProfile } = useShop();
+  const { updateProfile, setAccountId } = useShop();
 
   useEffect(() => {
     if (!isFirebaseConfigured) return;
     return observeIdentity(async (identity) => {
       if (!identity) {
         setUser(null);
+        setAccountId(null);
         return;
       }
       try {
         if (await hasStaffClaim(identity)) {
           setUser(null);
+          setAccountId(null);
           return;
         }
         const profile = identityProfile(identity);
         void syncCustomerProfile(identity).catch(() => undefined);
         setUser(profile);
+        setAccountId(identity.uid);
         updateProfile({ email: profile.email, firstName: profile.firstName, lastName: profile.lastName });
       } catch {
         setUser(null);
+        setAccountId(null);
       }
     });
-  }, [updateProfile]);
+  }, [setAccountId, updateProfile]);
 
   const signIn = useCallback(async (email: string, password: string): Promise<AuthResult> => {
     if (!isFirebaseConfigured) {
@@ -71,26 +75,28 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const result = await apiSignIn(email, password);
       if (result.ok && result.user) {
         setUser(result.user);
+        setAccountId(null);
         updateProfile({ email: result.user.email, firstName: result.user.firstName, lastName: result.user.lastName });
       }
       return result;
     }
     try {
       const profile = await authenticateIdentity(email.trim(), password);
-      const { firebaseAuth } = await import("@/lib/firebase");
       const identity = firebaseAuth?.currentUser;
       if (identity && await hasStaffClaim(identity)) {
         await signOutIdentity();
+        setAccountId(null);
         return { ok: false, errors: { general: "Staff accounts must use the private atelier sign-in." } };
       }
       if (firebaseAuth?.currentUser) void syncCustomerProfile(firebaseAuth.currentUser).catch(() => undefined);
       setUser(profile);
+      setAccountId(profile.uid);
       updateProfile({ email: profile.email, firstName: profile.firstName, lastName: profile.lastName });
       return { ok: true, user: profile };
     } catch (error) {
       return { ok: false, errors: { general: identityErrorMessage(error) } };
     }
-  }, [updateProfile]);
+  }, [setAccountId, updateProfile]);
 
   const signUp = useCallback(async (input: SignUpInput): Promise<AuthResult> => {
     if (!isFirebaseConfigured) {
@@ -98,6 +104,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const result = await apiSignUp(input);
       if (result.ok && result.user) {
         setUser(result.user);
+        setAccountId(null);
         updateProfile({ email: result.user.email, firstName: result.user.firstName, lastName: result.user.lastName });
       }
       return result;
@@ -106,12 +113,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const profile = await createIdentity(input.email.trim(), input.password, input.firstName, input.lastName);
       if (firebaseAuth?.currentUser) void syncCustomerProfile(firebaseAuth.currentUser).catch(() => undefined);
       setUser(profile);
+      setAccountId(profile.uid);
       updateProfile({ email: profile.email, firstName: profile.firstName, lastName: profile.lastName });
       return { ok: true, user: profile };
     } catch (error) {
       return { ok: false, errors: { general: identityErrorMessage(error) } };
     }
-  }, [updateProfile]);
+  }, [setAccountId, updateProfile]);
 
   const requestReset = useCallback(async (email: string) => {
     if (!isFirebaseConfigured) {
@@ -128,8 +136,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const signOut = useCallback(() => {
     setUser(null);
+    setAccountId(null);
     if (isFirebaseConfigured) void signOutIdentity();
-  }, []);
+  }, [setAccountId]);
 
   return (
     <AuthContext.Provider value={{ user, authenticated: user !== null, signIn, signUp, requestReset, signOut }}>
