@@ -277,3 +277,62 @@ export async function createCashOnDeliveryOrder({ db, uid, email, body, idempote
     return order;
   });
 }
+
+
+export async function updateOrderStatus({ db, orderId, status }) {
+  const allowed = new Set(["confirmed", "processing", "shipped", "delivered", "cancelled"]);
+  if (!allowed.has(status)) throw new HttpError(400, "Choose a valid order status.");
+  if (!/^[A-Za-z0-9_-]{1,100}$/.test(orderId)) throw new HttpError(400, "Invalid order ID.");
+
+  const globalOrderRef = db.doc(`orders/${orderId}`);
+  return db.runTransaction(async (transaction) => {
+    const globalSnapshot = await transaction.get(globalOrderRef);
+    if (!globalSnapshot.exists) throw new HttpError(404, "Order not found.");
+    const order = globalSnapshot.data();
+    const userOrderRef = db.doc(`users/${order.uid}/orders/${orderId}`);
+    const userSnapshot = await transaction.get(userOrderRef);
+    if (!userSnapshot.exists) throw new HttpError(409, "Customer order record is missing.");
+
+    const currentStatus = String(order.status ?? "confirmed");
+    const transitions = {
+      confirmed: new Set(["processing", "cancelled"]),
+      processing: new Set(["shipped", "cancelled"]),
+      shipped: new Set(["delivered"]),
+      delivered: new Set(),
+      cancelled: new Set(),
+    };
+    if (currentStatus !== status && !transitions[currentStatus]?.has(status)) {
+      throw new HttpError(409, `Order cannot move from ${currentStatus} to ${status}.`);
+    }
+    if (currentStatus === status) return { ...order, id: orderId };
+
+    const stockUpdates = new Map();
+    if (status === "cancelled") {
+      const items = Array.isArray(order.items) ? order.items : [];
+      const productIds = [...new Set(items.map((item) => String(item.productId)))];
+      const productRefs = productIds.map((id) => db.doc(`products/${id}`));
+      const productSnapshots = await Promise.all(productRefs.map((ref) => transaction.get(ref)));
+      const products = new Map();
+      productSnapshots.forEach((snapshot, index) => {
+        if (snapshot.exists) products.set(productIds[index], snapshot.data());
+      });
+      for (const item of items) {
+        const product = products.get(String(item.productId));
+        if (!product) continue;
+        const inventory = stockUpdates.get(String(item.productId)) ?? { ...(product.inventory ?? {}) };
+        const size = String(item.size);
+        inventory[size] = Number(inventory[size] ?? 0) + Number(item.qty ?? item.quantity ?? 0);
+        stockUpdates.set(String(item.productId), inventory);
+      }
+    }
+
+    const now = new Date().toISOString();
+    for (const [productId, inventory] of stockUpdates) {
+      transaction.update(db.doc(`products/${productId}`), { inventory, lastUpdated: now });
+    }
+    const patch = { status, updatedAt: now };
+    transaction.update(globalOrderRef, patch);
+    transaction.update(userOrderRef, patch);
+    return { ...order, ...patch, id: orderId };
+  });
+}
