@@ -38,6 +38,11 @@ export async function hasBrandAdminClaim(user: User): Promise<boolean> {
   return token.claims.brandAdmin === true;
 }
 
+export async function hasDeveloperClaim(user: User): Promise<boolean> {
+  const token = await getIdTokenResult(user, true);
+  return token.claims.developer === true;
+}
+
 export async function signOutIdentity(): Promise<void> {
   if (firebaseAuth) await signOut(firebaseAuth);
 }
