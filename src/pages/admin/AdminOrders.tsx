@@ -231,6 +231,8 @@ function OrderDetail({ order }: { order: AdminOrder }) {
           <div className="space-y-2 border-t border-line bg-parchment/60 px-6 py-5 text-[13px] font-light">
             <div className="flex justify-between"><span className="text-espresso/55">Subtotal</span><span className="text-espresso">{formatPrice(order.subtotal)}</span></div>
             <div className="flex justify-between"><span className="text-espresso/55">Shipping</span><span className="text-espresso">{order.shipping === 0 ? "Complimentary" : formatPrice(order.shipping)}</span></div>
+            {(order.discount ?? 0) > 0 && <div className="flex justify-between"><span className="text-espresso/55">Promotion</span><span className="text-espresso">−{formatPrice(order.discount ?? 0)}</span></div>}
+            {(order.tax ?? 0) > 0 && <div className="flex justify-between"><span className="text-espresso/55">Tax</span><span className="text-espresso">{formatPrice(order.tax ?? 0)}</span></div>}
             <div className="flex items-baseline justify-between border-t border-line pt-3">
               <span className="label-caps text-espresso/60">Total</span>
               <span className="serif text-2xl font-medium text-espresso">{formatPrice(order.total)}</span>
@@ -253,7 +255,9 @@ function OrderDetail({ order }: { order: AdminOrder }) {
             <p className="label-caps text-espresso/45">Payment</p>
             <p className="mt-3 text-[13px] font-light text-espresso/75">
               {order.payment === "paid" && "Paid in full — settled at checkout."}
-              {order.payment === "pending" && "Awaiting settlement — bank transfer reserved."}
+              {order.payment === "pending" && (order.paymentMethod === "cash_on_delivery"
+                ? "Cash payment is due to the courier on delivery."
+                : "Awaiting settlement from the selected payment method.")}
               {order.payment === "refunded" && "Refunded in full to the original method."}
             </p>
             <p className="mt-2 text-[11.5px] font-light text-espresso/50">
