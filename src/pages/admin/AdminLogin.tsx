@@ -72,7 +72,7 @@ export function AdminLogin() {
             <div className="flex items-center justify-between">
               <div>
                 <p className="serif text-2xl font-semibold uppercase tracking-[0.4em] text-espresso">
-                  MOVA
+                  {BRAND.name}
                 </p>
                 <p className="label-caps mt-1.5 text-bronze">Atelier administration</p>
               </div>
