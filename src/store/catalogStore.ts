@@ -285,7 +285,7 @@ export const useCatalogStore = create<CatalogState>()((set, get) => ({
   /* ——— products ——— */
 
   addProduct: (p, extra) => {
-    const product = { ...p, ...extra, lastUpdated: new Date().toISOString() } as AdminProduct;
+    const product = { ...p, ...extra, status: extra.status ?? "draft", lastUpdated: new Date().toISOString() } as AdminProduct;
     set((s) => ({ products: [product, ...s.products] }));
     if (isFirebaseConfigured) void saveAdminProduct(product).catch((error) => console.error("[MOVA] Product save failed", error));
   },
