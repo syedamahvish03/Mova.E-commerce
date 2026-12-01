@@ -14,7 +14,8 @@ const adminDb = testEnv.authenticatedContext("brand-admin", { brandAdmin: true }
 const developerDb = testEnv.authenticatedContext("developer", { developer: true }).firestore();
 
 try {
-  await testEnv.withSecurityRulesDisabled(async ({ firestore }) => {
+  await testEnv.withSecurityRulesDisabled(async (context) => {
+    const firestore = context.firestore();
     await setDoc(doc(firestore, "products", "published"), { name: "Published shoe", status: "published" });
     await setDoc(doc(firestore, "products", "draft"), { name: "Draft shoe", status: "draft" });
     await setDoc(doc(firestore, "categories", "boots"), { label: "Boots", isActive: true });
