@@ -100,7 +100,9 @@ export interface BagItem {
 
 export type OrderStatus =
   | "confirmed"
+  | "processing"
   | "in-preparation"
+  | "cancelled"
   | "shipped"
   | "out-for-delivery"
   | "delivered";
