@@ -22,20 +22,23 @@
 
 - **Customer:** may read published storefront content and access only their own profile, addresses, cart, wishlist, and orders.
 - **Brand admin:** trusted business operator; can manage catalogue and brand settings. This role must be assigned only by a trusted server using Firebase Admin SDK custom claims.
-- **Developer maintenance:** separate technical role; it is not a brand-admin bypass and does not grant access to customer records, orders, prices, or product management.
+- **Developer maintenance:** separate technical role; it can read system diagnostics only. It cannot read unpublished catalogue data, customer records, orders, or business settings and cannot manage products or prices.
 - No public admin/developer signup and no client-side role assignment.
 - The initial rules deny writes to orders and audit events. Trusted server endpoints must validate prices, stock, promotions, ownership, and payment status before creating orders or changing order status.
 
-## Backend still required
+## Trusted commerce API foundation (implemented; deployment pending)
 
-Firebase Spark does not provide the server-side Cloud Functions path required for privileged operations. Before enabling production commerce, deploy a small trusted API on a verified free hosting tier (provider selection is intentionally deferred). It must:
-- verify Firebase ID tokens;
-- use Firebase Admin SDK credentials stored only as host secrets;
-- provision staff custom claims securely;
-- validate cart lines, current prices, inventory, shipping, and promotions server-side;
-- create orders atomically and prevent overselling;
-- process payment-provider webhooks with signature verification and idempotency;
-- write immutable audit events and order status history.
+A separate Express API now lives in `server/`, so privileged commerce does not depend on Firebase Cloud Functions or a Blaze upgrade. It verifies Firebase ID tokens, uses the Admin SDK only on the server, and includes:
+- server-side catalogue price, size, colour, inventory, shipping-country, shipping-rate, tax, and promotion validation;
+- transactional cash-on-delivery order creation with stock reservation and payload-bound idempotency keys;
+- a protected brand-admin order queue and guarded fulfilment status transitions;
+- stock restoration when an eligible unshipped order is cancelled;
+- COD settlement marking when a COD order is delivered;
+- rate limiting, Helmet security headers, exact-origin CORS, request-size limits, and health/readiness reporting.
+
+The storefront now uses server quotes and creates COD orders only when the API reports that Firestore and the store configuration are ready. Online payments remain disabled; no card data is collected or stored. A hosted payment provider and signed webhook integration are still required before card or other online payments can be offered.
+
+The API has not been deployed. Hosting provider selection is intentionally deferred until the user chooses a free tier. See [COMMERCE_API.md](./COMMERCE_API.md) for endpoints and environment variables.
 
 Never collect or store card numbers or CVC values in MOVA. Use a hosted payment checkout and verify payment through the provider's signed webhook.
 
@@ -54,9 +57,9 @@ The exact schema and indexes must be validated against actual component/service 
 - [ ] Finalize document field mapping from existing TypeScript types and admin forms.
 - [ ] Export/backup source data and record expected counts.
 - [ ] Implement an idempotent dry-run importer preserving IDs, slugs, image URLs, variants, and EUR prices.
-- [ ] Test rules for anonymous visitors, customers, brand admin, and developer maintenance identities.
+- [x] Test rules for anonymous visitors, customers, brand admin, and developer maintenance identities.
 - [ ] Replace mock auth only after sign-in, signup, password reset, account persistence, and sign-out pass tests.
-- [ ] Replace mock order creation only after server validation and payment webhook tests pass.
+- [x] Replace mock order creation with server-verified COD order creation; online payment webhooks remain pending.
 - [ ] Remove the Supabase dependency/module only after proving there are no remaining imports or runtime references.
 - [ ] Run typecheck, lint (if configured), and production build; review the branch diff before opening a PR.
 
