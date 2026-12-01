@@ -10,6 +10,17 @@ import type {
 } from "@/lib/types/admin";
 import { DEFAULT_ATELIER_SETTINGS } from "@/lib/types/admin";
 import { CATEGORIES } from "@/lib/data/catalog";
+import { isFirebaseConfigured } from "@/lib/firebase";
+import {
+  deleteAdminCategory,
+  deleteAdminCollection,
+  deleteAdminProduct,
+  loadAdminCatalogFromFirestore,
+  saveAdminCategory,
+  saveAdminCollection,
+  saveAdminProduct,
+  saveAdminSettings,
+} from "@/lib/services/firebaseAdminCatalog";
 
 /* ————————————————————————————————————————————————
    MOVA Atelier · shared catalogue store
@@ -18,9 +29,8 @@ import { CATEGORIES } from "@/lib/data/catalog";
    The customer experience reads from this store through
    the helpers in lib/data/products.ts & collections.ts.
 
-   Phase 2 replaces the local persistence with Supabase
-   (PostgreSQL + Storage); the store interface maps 1:1
-   onto those resources.
+   Authenticated atelier changes persist to Firestore.
+   Local storage remains a development fallback only.
    ———————————————————————————————————————————————— */
 
 const STORAGE_KEY = "mova-catalog-v1";
@@ -241,14 +251,15 @@ export const useCatalogStore = create<CatalogState>()((set, get) => ({
   products: [],
   collections: [],
   categories: seedCategories(),
-  orders: SEED_ORDERS,
+  orders: isFirebaseConfigured ? [] : SEED_ORDERS,
   removedIds: [],
   settings: DEFAULT_ATELIER_SETTINGS,
-  ...loadPersisted(),
+  ...(isFirebaseConfigured ? {} : loadPersisted()),
 
   /* ——— hydration (merge — never overwrites atelier edits) ——— */
 
-  hydrateSeeds: (seeds) =>
+  hydrateSeeds: (seeds) => {
+    if (isFirebaseConfigured) return;
     set((s) => {
       seedProductsCache = seeds;
       const have = new Set(s.products.map((p) => p.id));
@@ -256,9 +267,11 @@ export const useCatalogStore = create<CatalogState>()((set, get) => ({
         .filter((p) => !have.has(p.id) && !s.removedIds.includes(p.id))
         .map(toAdmin);
       return add.length ? { products: [...s.products, ...add] } : {};
-    }),
+    });
+  },
 
-  hydrateCollections: (seeds) =>
+  hydrateCollections: (seeds) => {
+    if (isFirebaseConfigured) return;
     set((s) => {
       seedCollectionsCache = seeds;
       const have = new Set(s.collections.map((c) => c.id));
@@ -266,32 +279,32 @@ export const useCatalogStore = create<CatalogState>()((set, get) => ({
         (c) => !have.has(c.id) && !s.removedIds.includes(c.id)
       );
       return add.length ? { collections: [...s.collections, ...add] } : {};
-    }),
+    });
+  },
 
   /* ——— products ——— */
 
-  addProduct: (p, extra) =>
-    set((s) => ({
-      products: [
-        { ...p, ...extra, lastUpdated: new Date().toISOString() } as AdminProduct,
-        ...s.products,
-      ],
-    })),
+  addProduct: (p, extra) => {
+    const product = { ...p, ...extra, lastUpdated: new Date().toISOString() } as AdminProduct;
+    set((s) => ({ products: [product, ...s.products] }));
+    if (isFirebaseConfigured) void saveAdminProduct(product).catch((error) => console.error("[MOVA] Product save failed", error));
+  },
 
-  updateProduct: (id, patch) =>
-    set((s) => ({
-      products: s.products.map((p) =>
-        p.id === id
-          ? { ...p, ...patch, lastUpdated: new Date().toISOString() }
-          : p
-      ),
-    })),
+  updateProduct: (id, patch) => {
+    const current = get().products.find((p) => p.id === id);
+    if (!current) return;
+    const product = { ...current, ...patch, lastUpdated: new Date().toISOString() };
+    set((s) => ({ products: s.products.map((p) => p.id === id ? product : p) }));
+    if (isFirebaseConfigured) void saveAdminProduct(product).catch((error) => console.error("[MOVA] Product update failed", error));
+  },
 
-  removeProduct: (id) =>
+  removeProduct: (id) => {
     set((s) => ({
       products: s.products.filter((p) => p.id !== id),
       removedIds: [...s.removedIds, id],
-    })),
+    }));
+    if (isFirebaseConfigured) void deleteAdminProduct(id).catch((error) => console.error("[MOVA] Product deletion failed", error));
+  },
 
   duplicateProduct: (id) => {
     const src = get().products.find((p) => p.id === id);
@@ -314,60 +327,79 @@ export const useCatalogStore = create<CatalogState>()((set, get) => ({
       lastUpdated: new Date().toISOString(),
     };
     set((s) => ({ products: [copy, ...s.products] }));
+    if (isFirebaseConfigured) void saveAdminProduct(copy).catch((error) => console.error("[MOVA] Product duplication failed", error));
     return copyId;
   },
 
-  setProductStatus: (id, status) =>
-    set((s) => ({
-      products: s.products.map((p) =>
-        p.id === id
-          ? { ...p, status, lastUpdated: new Date().toISOString() }
-          : p
-      ),
-    })),
+  setProductStatus: (id, status) => {
+    const current = get().products.find((p) => p.id === id);
+    if (!current) return;
+    const product = { ...current, status, lastUpdated: new Date().toISOString() };
+    set((s) => ({ products: s.products.map((p) => p.id === id ? product : p) }));
+    if (isFirebaseConfigured) void saveAdminProduct(product).catch((error) => console.error("[MOVA] Product status update failed", error));
+  },
 
   /* ——— categories ——— */
 
-  addCategory: (c) => set((s) => ({ categories: [...s.categories, c] })),
+  addCategory: (c) => {
+    set((s) => ({ categories: [...s.categories, c] }));
+    if (isFirebaseConfigured) void saveAdminCategory(c).catch((error) => console.error("[MOVA] Category save failed", error));
+  },
 
-  updateCategory: (id, patch) =>
-    set((s) => ({
-      categories: s.categories.map((c) =>
-        c.id === id ? { ...c, ...patch } : c
-      ),
-    })),
+  updateCategory: (id, patch) => {
+    const current = get().categories.find((c) => c.id === id);
+    if (!current) return;
+    const category = { ...current, ...patch };
+    set((s) => ({ categories: s.categories.map((c) => c.id === id ? category : c) }));
+    if (isFirebaseConfigured) void saveAdminCategory(category).catch((error) => console.error("[MOVA] Category update failed", error));
+  },
 
-  removeCategory: (id) =>
-    set((s) => ({ categories: s.categories.filter((c) => c.id !== id) })),
+  removeCategory: (id) => {
+    set((s) => ({ categories: s.categories.filter((c) => c.id !== id) }));
+    if (isFirebaseConfigured) void deleteAdminCategory(id).catch((error) => console.error("[MOVA] Category deletion failed", error));
+  },
 
   /* ——— collections ——— */
 
-  addCollection: (c) => set((s) => ({ collections: [...s.collections, c] })),
+  addCollection: (c) => {
+    set((s) => ({ collections: [...s.collections, c] }));
+    if (isFirebaseConfigured) void saveAdminCollection(c).catch((error) => console.error("[MOVA] Collection save failed", error));
+  },
 
-  updateCollection: (id, patch) =>
-    set((s) => ({
-      collections: s.collections.map((c) =>
-        c.id === id ? { ...c, ...patch } : c
-      ),
-    })),
+  updateCollection: (id, patch) => {
+    const current = get().collections.find((c) => c.id === id);
+    if (!current) return;
+    const item = { ...current, ...patch };
+    set((s) => ({ collections: s.collections.map((c) => c.id === id ? item : c) }));
+    if (isFirebaseConfigured) void saveAdminCollection(item).catch((error) => console.error("[MOVA] Collection update failed", error));
+  },
 
-  removeCollection: (id) =>
+  removeCollection: (id) => {
     set((s) => ({
       collections: s.collections.filter((c) => c.id !== id),
       removedIds: [...s.removedIds, id],
-    })),
+    }));
+    if (isFirebaseConfigured) void deleteAdminCollection(id).catch((error) => console.error("[MOVA] Collection deletion failed", error));
+  },
 
   /* ——— orders & settings ——— */
 
-  updateOrderStatus: (id, status) =>
-    set((s) => ({
-      orders: s.orders.map((o) => (o.id === id ? { ...o, status } : o)),
-    })),
+  updateOrderStatus: (id, status) => {
+    if (isFirebaseConfigured) {
+      console.warn("[MOVA] Order status changes require the trusted order-management backend.");
+      return;
+    }
+    set((s) => ({ orders: s.orders.map((o) => (o.id === id ? { ...o, status } : o)) }));
+  },
 
-  updateSettings: (patch) =>
-    set((s) => ({ settings: { ...s.settings, ...patch } })),
+  updateSettings: (patch) => {
+    const settings = { ...get().settings, ...patch };
+    set({ settings });
+    if (isFirebaseConfigured) void saveAdminSettings(settings).catch((error) => console.error("[MOVA] Settings save failed", error));
+  },
 
-  resetDemoData: () =>
+  resetDemoData: () => {
+    if (isFirebaseConfigured) return;
     set({
       products: seedProductsCache.map(toAdmin),
       collections: seedCollectionsCache,
@@ -375,7 +407,8 @@ export const useCatalogStore = create<CatalogState>()((set, get) => ({
       orders: SEED_ORDERS,
       removedIds: [],
       settings: DEFAULT_ATELIER_SETTINGS,
-    }),
+    });
+  },
 }));
 
 /* ——— Manual persistence (mirrors the future database write) ——— */
@@ -394,7 +427,7 @@ useCatalogStore.subscribe((state) => {
         products: state.products,
         collections: state.collections,
         categories: state.categories,
-        orders: state.orders,
+        ...(isFirebaseConfigured ? {} : { orders: state.orders }),
         removedIds: state.removedIds,
         settings: state.settings,
       })
@@ -403,3 +436,16 @@ useCatalogStore.subscribe((state) => {
     /* storage unavailable — in-memory only */
   }
 });
+
+export async function hydrateAdminCatalogFromFirestore(): Promise<void> {
+  if (!isFirebaseConfigured) return;
+  const snapshot = await loadAdminCatalogFromFirestore();
+  useCatalogStore.setState({
+    products: snapshot.products,
+    collections: snapshot.collections,
+    categories: snapshot.categories,
+    orders: [],
+    removedIds: [],
+    settings: snapshot.settings,
+  });
+}
