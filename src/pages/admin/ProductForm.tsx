@@ -227,7 +227,7 @@ export function ProductForm() {
     const availability: Product["availability"] = form.flags.madeToOrder
       ? "made-to-order"
       : total <= 0
-      ? "low-stock"
+      ? "out-of-stock"
       : total <= settings.autoLowStockAt
       ? "low-stock"
       : "in-stock";
