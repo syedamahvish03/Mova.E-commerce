@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import type { EditorialStory } from "@/lib/types";
+import { BRAND } from "@/lib/brand";
 import { EDITORIALS, getStory } from "@/lib/data/editorials";
 import { getProductById } from "@/lib/data/products";
 import { ProductCard } from "@/components/ui/ProductCard";
