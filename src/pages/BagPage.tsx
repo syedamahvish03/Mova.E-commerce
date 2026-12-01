@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { AnimatePresence, motion } from "framer-motion";
 import { getProductById } from "@/lib/data/products";
@@ -22,7 +22,6 @@ export function BagPage() {
     savedForLater,
     moveSavedToBag,
     removeSaved,
-    pushToast,
   } = useShop();
   const navigate = useNavigate();
 
