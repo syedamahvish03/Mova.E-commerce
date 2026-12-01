@@ -457,7 +457,7 @@ export async function hydrateAdminCatalogFromFirestore(): Promise<void> {
     products: snapshot.products,
     collections: snapshot.collections,
     categories: snapshot.categories,
-    orders: remote.orders,
+    orders: snapshot.orders,
     removedIds: [],
     settings: snapshot.settings,
   });
