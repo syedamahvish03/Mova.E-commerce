@@ -35,7 +35,7 @@ export async function readCustomerRecords<T extends DocumentData = DocumentData>
 ): Promise<Array<CustomerRecord<T>>> {
   assertCurrentCustomer(uid);
   const snapshot = await getDocs(collection(firestore!, "users", uid, collectionName));
-  return snapshot.docs.map((item) => ({ id: item.id, ...item.data() })) as Array<CustomerRecord<T>>;
+  return snapshot.docs.map((item) => ({ ...item.data(), id: item.id })) as Array<CustomerRecord<T>>;
 }
 
 /**
