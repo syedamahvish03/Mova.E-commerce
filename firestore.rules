@@ -1,0 +1,97 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(uid) {
+      return signedIn() && request.auth.uid == uid;
+    }
+
+    function isBrandAdmin() {
+      return signedIn() && request.auth.token.brandAdmin == true;
+    }
+
+    // Developer maintenance is deliberately not a business-admin bypass.
+    function isDeveloper() {
+      return signedIn() && request.auth.token.developer == true;
+    }
+
+    function isStaffReader() {
+      return isBrandAdmin() || isDeveloper();
+    }
+
+    // Public storefront content: only published records are readable.
+    match /products/{productId} {
+      allow read: if resource.data.status == "published" || isStaffReader();
+      allow write: if isBrandAdmin();
+    }
+
+    match /categories/{categoryId} {
+      allow read: if resource.data.isActive == true || isStaffReader();
+      allow write: if isBrandAdmin();
+    }
+
+    match /collections/{collectionId} {
+      allow read: if resource.data.status == "published" || isStaffReader();
+      allow write: if isBrandAdmin();
+    }
+
+    match /editorials/{editorialId} {
+      allow read: if resource.data.status == "published" || isStaffReader();
+      allow write: if isBrandAdmin();
+    }
+
+    // Customer-owned records. Customers cannot grant roles or alter staff claims.
+    match /users/{uid} {
+      allow create: if isOwner(uid)
+        && !request.resource.data.keys().hasAny(["role", "roles", "brandAdmin", "developer"]);
+      allow read: if isOwner(uid) || isBrandAdmin();
+      allow update: if isOwner(uid)
+        && !request.resource.data.diff(resource.data).affectedKeys()
+          .hasAny(["role", "roles", "brandAdmin", "developer", "uid"]);
+      allow delete: if false;
+
+      match /addresses/{addressId} {
+        allow read, create, update, delete: if isOwner(uid);
+      }
+
+      match /wishlist/{itemId} {
+        allow read, create, update, delete: if isOwner(uid);
+      }
+
+      match /cart/{itemId} {
+        allow read, create, update, delete: if isOwner(uid);
+      }
+
+      match /orders/{orderId} {
+        allow read: if isOwner(uid) || isBrandAdmin();
+        // Order creation and status changes must go through a trusted server.
+        allow create, update, delete: if false;
+      }
+    }
+
+    // Operational records are private to the brand admin.
+    // Developer access is intentionally limited to non-customer diagnostics.
+    match /adminSettings/{documentId} {
+      allow read, write: if isBrandAdmin();
+    }
+
+    match /auditEvents/{eventId} {
+      allow read: if isBrandAdmin();
+      allow create, update, delete: if false;
+    }
+
+    match /systemDiagnostics/{documentId} {
+      allow read: if isBrandAdmin() || isDeveloper();
+      allow write: if false;
+    }
+
+    // No implicit access to unlisted collections or nested documents.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
