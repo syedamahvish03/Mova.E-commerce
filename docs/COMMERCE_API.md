@@ -16,6 +16,7 @@ The API is a separate Node service so it can run on a free external host without
 - `FIREBASE_SERVICE_ACCOUNT_JSON` — service-account JSON stored as a server secret
 - `APP_ORIGINS` — comma-separated exact storefront origins; required in production
 - `STORE_CURRENCY=EUR` — the current catalogue prices are stored in EUR; the API refuses a different currency until a conversion strategy exists
+- `STORE_BRAND_CODE=MOVA` — short order-reference prefix; update it alongside `VITE_BRAND_NAME` when the final brand is chosen
 - `ALLOWED_SHIPPING_COUNTRIES` — comma-separated uppercase country codes
 - `SHIPPING_RATES_JSON` — e.g. `{"standard":0,"express":20}`; values are major currency units, not client-supplied prices
 - `TAX_RATE_BPS` — explicitly configured tax rate in basis points (0 is allowed only when appropriate for the store's tax obligations)
