@@ -1,12 +1,9 @@
 import {
   collection,
-  collectionGroup,
   deleteDoc,
   doc,
   getDoc,
   getDocs,
-  orderBy,
-  query,
   serverTimestamp,
   setDoc,
 } from "firebase/firestore";
@@ -46,12 +43,11 @@ export interface AdminCatalogSnapshot {
 
 export async function loadAdminCatalogFromFirestore(): Promise<AdminCatalogSnapshot> {
   await assertBrandAdmin();
-  const [products, collections, categories, settings, orders] = await Promise.all([
+  const [products, collections, categories, settings] = await Promise.all([
     getDocs(collection(firestore!, "products")),
     getDocs(collection(firestore!, "collections")),
     getDocs(collection(firestore!, "categories")),
     getDoc(doc(firestore!, "adminSettings", "global")),
-    getDocs(query(collectionGroup(firestore!, "orders"), orderBy("placedAt", "desc"))),
   ]);
 
   return {
@@ -63,28 +59,8 @@ export async function loadAdminCatalogFromFirestore(): Promise<AdminCatalogSnaps
     settings: settings.exists()
       ? { ...DEFAULT_ATELIER_SETTINGS, ...settings.data() }
       : DEFAULT_ATELIER_SETTINGS,
-    orders: orders.docs.map((item) => {
-      const order = item.data();
-      const address = order.address ?? {};
-      return {
-        id: item.id,
-        number: String(order.number ?? item.id),
-        placedAt: String(order.placedAt ?? ""),
-        customer: {
-          name: [address.firstName, address.lastName].filter(Boolean).join(" "),
-          email: String(order.customerEmail ?? ""),
-        },
-        items: Array.isArray(order.items) ? order.items : [],
-        subtotal: Number(order.subtotal ?? 0),
-        shipping: Number(order.shipping ?? 0),
-        total: Number(order.total ?? 0),
-        payment: order.paymentStatus === "paid" ? "paid" : "pending",
-        status: String(order.status ?? "confirmed"),
-        address: [address.street, address.city, address.postal, address.country].filter(Boolean).join(", "),
-        deliveryEstimate: String(order.deliveryEstimate ?? ""),
-      } as AdminOrder;
-    }),
-  };
+    orders: [],
+  }; };
 }
 
 export async function saveAdminProduct(product: AdminProduct | Product & { status?: string }): Promise<void> {
@@ -141,6 +117,19 @@ export async function saveAdminSettings(settings: AtelierSettings): Promise<void
 }
 
 
+export async function loadAdminOrdersViaApi(): Promise<AdminOrder[]> {
+  await assertBrandAdmin();
+  const apiBase = import.meta.env.VITE_COMMERCE_API_URL?.trim();
+  const identity = firebaseAuth?.currentUser;
+  if (!apiBase || !identity) throw new Error("The trusted commerce API is not configured for this deployment.");
+  const token = await identity.getIdToken();
+  const response = await fetch(`${apiBase.replace(/\\/$/, "")}/api/admin/orders`, {
+    headers: { Authorization: `Bearer ${token}`, Accept: "application/json" },
+  });
+  const result = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(result.error ?? "The admin order list could not be loaded.");
+  return Array.isArray(result.orders) ? result.orders as AdminOrder[] : [];
+}
 export async function updateAdminOrderStatusViaApi(orderId: string, status: AdminOrderStatus) {
   await assertBrandAdmin();
   const apiBase = import.meta.env.VITE_COMMERCE_API_URL?.trim();
