@@ -16,6 +16,7 @@ import {
   deleteAdminCollection,
   deleteAdminProduct,
   loadAdminCatalogFromFirestore,
+  loadAdminOrdersViaApi,
   saveAdminCategory,
   saveAdminCollection,
   saveAdminProduct,
@@ -452,12 +453,15 @@ useCatalogStore.subscribe((state) => {
 
 export async function hydrateAdminCatalogFromFirestore(): Promise<void> {
   if (!isFirebaseConfigured) return;
-  const snapshot = await loadAdminCatalogFromFirestore();
+  const [snapshot, orders] = await Promise.all([
+    loadAdminCatalogFromFirestore(),
+    loadAdminOrdersViaApi(),
+  ]);
   useCatalogStore.setState({
     products: snapshot.products,
     collections: snapshot.collections,
     categories: snapshot.categories,
-    orders: snapshot.orders,
+    orders,
     removedIds: [],
     settings: snapshot.settings,
   });
