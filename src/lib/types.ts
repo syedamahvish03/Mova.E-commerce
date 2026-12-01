@@ -16,7 +16,7 @@ export type CategoryId =
   | "flats"
   | "sandals";
 
-export type Availability = "in-stock" | "low-stock" | "made-to-order";
+export type Availability = "in-stock" | "low-stock" | "out-of-stock" | "made-to-order";
 
 export type Occasion =
   | "everyday"
