@@ -11,7 +11,9 @@ interface ImageKitUploadAuth {
 
 export async function uploadProductImage(file: File): Promise<string> {
   if (!API_BASE) throw new Error("The secure media API has not been configured.");
-  if (!file.type.startsWith("image/")) throw new Error("Choose an image file.");
+  if (!["image/jpeg", "image/png", "image/webp", "image/avif", "image/gif"].includes(file.type)) {
+    throw new Error("Use a JPEG, PNG, WebP, AVIF or GIF image.");
+  }
   if (file.size > 8 * 1024 * 1024) throw new Error("Keep images under 8 MB.");
 
   const identity = firebaseAuth?.currentUser;
