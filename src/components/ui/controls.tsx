@@ -189,6 +189,8 @@ export function AvailabilityDot({
   const tone =
     status === "low-stock"
       ? "bg-bronze"
+      : status === "out-of-stock"
+      ? "bg-[#9a4b3a]"
       : status === "made-to-order"
       ? "bg-espresso/40"
       : "bg-[#7d8f6f]";
@@ -198,6 +200,8 @@ export function AvailabilityDot({
       <span className="text-[11px] uppercase tracking-[0.16em] text-espresso/60">
         {status === "low-stock"
           ? "Low stock"
+          : status === "out-of-stock"
+          ? "Out of stock"
           : status === "made-to-order"
           ? "Made to order"
           : "In stock"}
