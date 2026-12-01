@@ -11,6 +11,10 @@ import {
 import type { BagItem, Order, Product, UserProfile } from "../lib/types";
 import { getProductById } from "../lib/data/products";
 import { MOCK_ORDERS, MOCK_USER } from "../lib/data/mockClient";
+import {
+  readCustomerRecords,
+  replaceCustomerRecords,
+} from "../lib/services/firebaseCustomerData";
 
 /* ————————————————————————————————————————————————
    MOVA · client store
@@ -114,6 +118,8 @@ const loadState = (key: string, isCustomerAccount: boolean): PersistedState => {
 export function ShopProvider({ children }: { children: ReactNode }) {
   const [accountId, setAccountIdState] = useState<string | null>(null);
   const [storageKey, setStorageKey] = useState(GUEST_STORAGE_KEY);
+  const [hydratedAccountId, setHydratedAccountId] = useState<string | null>(null);
+  const cloudSyncQueue = useRef<Promise<void>>(Promise.resolve());
   const [state, setState] = useState<PersistedState>(() => loadState(GUEST_STORAGE_KEY, false));
   const [toasts, setToasts] = useState<Toast[]>([]);
   const [overlays, setOverlays] = useState<Overlays>({
@@ -130,8 +136,31 @@ export function ShopProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     const nextKey = accountId ? `${STORAGE_KEY}:customer:${accountId}` : GUEST_STORAGE_KEY;
+    let active = true;
+    setHydratedAccountId(null);
     setState(loadState(nextKey, accountId !== null));
     setStorageKey(nextKey);
+
+    if (!accountId) return () => { active = false; };
+
+    void Promise.all([
+      readCustomerRecords<BagItem>(accountId, "cart"),
+      readCustomerRecords<{ productId: string }>(accountId, "wishlist"),
+      readCustomerRecords<Order>(accountId, "orders"),
+    ]).then(([remoteBag, remoteWishlist, remoteOrders]) => {
+      if (!active) return;
+      setState((current) => ({
+        ...current,
+        bag: remoteBag.map(({ id, ...item }) => ({ ...item, key: item.key || id }) as BagItem),
+        wishlist: remoteWishlist.map((item) => item.productId || item.id),
+        orders: remoteOrders.map(({ id, ...order }) => ({ ...order, id }) as Order),
+      }));
+      setHydratedAccountId(accountId);
+    }).catch(() => {
+      // Keep the account's local cache intact while offline; do not overwrite cloud data.
+    });
+
+    return () => { active = false; };
   }, [accountId]);
 
   useEffect(() => {
@@ -141,6 +170,27 @@ export function ShopProvider({ children }: { children: ReactNode }) {
       /* storage unavailable */
     }
   }, [state, storageKey]);
+
+  useEffect(() => {
+    if (!accountId || hydratedAccountId !== accountId) return;
+
+    const uid = accountId;
+    const bagSnapshot = state.bag.map((item) => ({ id: item.key, ...item }));
+    const wishlistSnapshot = state.wishlist.map((productId) => ({ id: productId, productId }));
+
+    cloudSyncQueue.current = cloudSyncQueue.current
+      .catch(() => undefined)
+      .then(async () => {
+        if (uid !== accountId) return;
+        await Promise.all([
+          replaceCustomerRecords(uid, "cart", bagSnapshot),
+          replaceCustomerRecords(uid, "wishlist", wishlistSnapshot),
+        ]);
+      })
+      .catch(() => {
+        // Local persistence remains available if Firestore is temporarily unreachable.
+      });
+  }, [accountId, hydratedAccountId, state.bag, state.wishlist]);
 
   const setOverlay = useCallback((key: keyof Overlays, open: boolean) => {
     setOverlays((o) => ({ ...o, [key]: open }));
