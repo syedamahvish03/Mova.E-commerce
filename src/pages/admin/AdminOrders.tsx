@@ -122,9 +122,18 @@ function OrderDetail({ order }: { order: AdminOrder }) {
   const { pushToast } = useShop();
   const currentIdx = ADMIN_ORDER_STATUSES.indexOf(order.status);
 
-  const setStatus = (status: AdminOrderStatus) => {
-    updateOrderStatus(order.id, status);
-    pushToast("Order updated", `${order.number} · ${ADMIN_STATUS_LABELS[status]}`, "neutral");
+  const [savingStatus, setSavingStatus] = useState(false);
+  const setStatus = async (status: AdminOrderStatus) => {
+    if (savingStatus || status === order.status) return;
+    setSavingStatus(true);
+    try {
+      await updateOrderStatus(order.id, status);
+      pushToast("Order updated", `${order.number} · ${ADMIN_STATUS_LABELS[status]}`, "success");
+    } catch (error) {
+      pushToast("Order was not updated", error instanceof Error ? error.message : "The secure order service could not update this order.", "neutral");
+    } finally {
+      setSavingStatus(false);
+    }
   };
 
   return (
@@ -158,9 +167,10 @@ function OrderDetail({ order }: { order: AdminOrder }) {
           {ADMIN_ORDER_STATUSES.map((s) => (
             <button
               key={s}
-              onClick={() => setStatus(s)}
+              onClick={() => void setStatus(s)}
+              disabled={savingStatus || order.status === s}
               className={cn(
-                "border px-4 py-2.5 text-[10.5px] uppercase tracking-[0.16em] transition-colors",
+                "border px-4 py-2.5 text-[10.5px] uppercase tracking-[0.16em] transition-colors disabled:cursor-not-allowed disabled:opacity-50",
                 order.status === s
                   ? "border-espresso bg-espresso text-ivory"
                   : "border-linedark text-espresso/60 hover:border-espresso/60"
