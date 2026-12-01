@@ -182,7 +182,9 @@ test("cancelling an unshipped order restores stock; delivered COD orders are mar
     idempotencyKey: "checkout-deliver-001",
   });
   await updateOrderStatus({ db, orderId: delivered.id, status: "processing" });
+  await updateOrderStatus({ db, orderId: delivered.id, status: "in-preparation" });
   await updateOrderStatus({ db, orderId: delivered.id, status: "shipped" });
+  await updateOrderStatus({ db, orderId: delivered.id, status: "out-for-delivery" });
   const completed = await updateOrderStatus({ db, orderId: delivered.id, status: "delivered" });
   assert.equal(completed.paymentStatus, "paid");
   assert.equal(db.store.get(`users/customer-2/orders/${delivered.id}`).paymentStatus, "paid");
