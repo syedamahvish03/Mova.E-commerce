@@ -4,6 +4,7 @@ import { motion } from "framer-motion";
 import type { OrderStatus } from "@/lib/types";
 import { getProductById } from "@/lib/data/products";
 import { useShop } from "@/store/ShopContext";
+import { BRAND } from "@/lib/brand";
 import { useAuth } from "@/store/AuthContext";
 import { SmartImage } from "@/components/ui/SmartImage";
 import { Reveal } from "@/components/ui/Reveal";
@@ -149,13 +150,13 @@ export function OrderTracking() {
           <div className="flex items-center gap-3 border border-linedark bg-ivory px-5 py-3">
             <IconTruck className="h-4 w-4 text-espresso/55" />
             <div>
-              <p className="text-[10.5px] uppercase tracking-[0.18em] text-espresso/60">MOVA order reference</p>
-              <p className="text-[12px] font-light text-espresso">Ref. {order.number.replace("MV-", "MOVA-")}</p>
+              <p className="text-[10.5px] uppercase tracking-[0.18em] text-espresso/60">{BRAND.name} order reference</p>
+              <p className="text-[12px] font-light text-espresso">Ref. {order.number}</p>
             </div>
           </div>
         </div>
 
-        <p className="mt-3 text-[11px] font-light text-espresso/45">Milestone dates are estimates. The order status is updated by the MOVA atelier; live carrier tracking is not connected yet.</p>
+        <p className="mt-3 text-[11px] font-light text-espresso/45">Milestone dates are estimates. The order status is updated by the {BRAND.name} atelier; live carrier tracking is not connected yet.</p>
 
         {/* Desktop timeline */}
         <div className="mt-12 hidden md:block">
@@ -282,7 +283,7 @@ export function OrderTracking() {
             <div className="border border-line bg-parchment p-6">
               <p className="label-caps text-espresso/45">The house notes</p>
               <p className="serif mt-4 text-[16px] italic leading-[1.8] text-espresso/70">
-                “Your pieces leave the atelier in MOVA's signature wrapping —
+                “Your pieces leave the atelier in {BRAND.name}'s signature wrapping —
                 a dust bag, cedar forms, and the care set for the material you chose.”
               </p>
             </div>
