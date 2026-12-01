@@ -216,7 +216,7 @@ export function ShopProvider({ children }: { children: ReactNode }) {
         ]);
       })
       .catch(() => {
-        // Local persistence remains available if Firestore is temporarily unreachable.
+        // Customer data stays out of browser storage if Firestore is temporarily unreachable.
       });
   }, [accountId, hydratedAccountId, state.bag, state.wishlist, state.savedForLater, state.profile]);
 
