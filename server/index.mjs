@@ -1,4 +1,3 @@
-import { createHmac, randomUUID } from "node:crypto";
 import express from "express";
 import cors from "cors";
 import helmet from "helmet";
@@ -13,6 +12,7 @@ import {
   readCommerceConfig,
   updateOrderStatus,
 } from "./orderService.mjs";
+import { createImageKitUploadAuth } from "./mediaService.mjs";
 
 function initializeFirebaseAdmin() {
   const raw = process.env.FIREBASE_SERVICE_ACCOUNT_JSON;
@@ -220,10 +220,11 @@ app.get("/api/admin/media/auth", mediaAuthLimiter, authenticate, requireBrandAdm
   if (!publicKey || !privateKey) {
     return res.status(503).json({ error: "Secure image uploads are not configured. Add the ImageKit server credentials or use a hosted HTTPS image URL." });
   }
-  const token = randomUUID();
-  const expire = Math.floor(Date.now() / 1000) + 30 * 60;
-  const signature = createHmac("sha1", privateKey).update(token + expire).digest("hex");
-  return res.json({ token, expire, signature, publicKey });
+  try {
+    return res.json(createImageKitUploadAuth({ publicKey, privateKey }));
+  } catch {
+    return res.status(503).json({ error: "Secure image uploads are not configured." });
+  }
 });
 
 app.post("/api/payments/session", authenticate, requireCustomer, (_req, res) => {
