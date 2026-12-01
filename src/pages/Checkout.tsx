@@ -16,7 +16,7 @@ import type { Order } from "@/lib/types";
 const STEPS = ["Contact", "Delivery", "Payment", "Review"] as const;
 
 const SHIPPING_METHODS = [
-  { id: "standard", label: "Standard", detail: "2–4 working days", price: 0 },
+  { id: "standard", label: "Standard", detail: "Delivery estimate to be confirmed", price: 0 },
   { id: "express", label: "Express", detail: "Delivery estimate to be confirmed", price: 20 },
 ] as const;
 
@@ -330,7 +330,7 @@ export function Checkout() {
                       <Field label="Postal code" error={errors.postal} value={form.postal} onChange={(v) => setForm({ ...form, postal: v })} />
                     </div>
                     <div className="grid gap-5 sm:grid-cols-2">
-                      <Field label="Country" error={errors.country} value={form.country} onChange={(v) => setForm({ ...form, country: v })} />
+                      <Field label="Country code" placeholder={commerceHealth?.allowedCountries?.join(", ") || "For example: IN"} error={errors.country} value={form.country} onChange={(v) => setForm({ ...form, country: v })} />
                       <Field label="Phone" error={errors.phone} value={form.phone} onChange={(v) => setForm({ ...form, phone: v })} />
                     </div>
                   </div>
@@ -355,7 +355,7 @@ export function Checkout() {
                             </span>
                           </span>
                           <span className="text-[13.5px] text-espresso">
-                            {s.price === 0 ? "Complimentary" : formatPrice(s.price)}
+                            {commerceHealth?.cashOnDeliveryConfigured ? (s.price === 0 ? "Complimentary" : formatPrice(s.price)) : "To be confirmed"}
                           </span>
                         </button>
                       ))}
