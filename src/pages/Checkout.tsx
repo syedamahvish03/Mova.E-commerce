@@ -1,9 +1,8 @@
 import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { AnimatePresence, motion } from "framer-motion";
-import type { Order } from "@/lib/types";
 import { getProductById } from "@/lib/data/products";
-import { apiPlaceOrder, apiValidatePromo } from "@/lib/services/api";
+import { apiValidatePromo } from "@/lib/services/api";
 import { useShop } from "@/store/ShopContext";
 import { useAuth } from "@/store/AuthContext";
 import { SmartImage } from "@/components/ui/SmartImage";
@@ -45,12 +44,12 @@ const EMPTY_FORM: FormState = {
   street: "",
   city: "",
   postal: "",
-  country: "Portugal",
+  country: "",
   phone: "",
 };
 
 export function Checkout() {
-  const { bag, bagSubtotal, profile, placeOrder, pushToast } = useShop();
+  const { bag, bagSubtotal, profile, pushToast } = useShop();
   const { user } = useAuth();
 
   const [step, setStep] = useState(0);
@@ -62,12 +61,8 @@ export function Checkout() {
   });
   const [errors, setErrors] = useState<Partial<Record<keyof FormState, string>>>({});
   const [shipping, setShipping] = useState<(typeof SHIPPING_METHODS)[number]["id"]>("standard");
-  const [payment, setPayment] = useState<(typeof PAYMENT_METHODS)[number]["id"]>("card");
-  const [card, setCard] = useState({ number: "", expiry: "", cvc: "", name: "" });
   const [promo, setPromo] = useState("");
   const [promoOk, setPromoOk] = useState(false);
-  const [placing, setPlacing] = useState(false);
-  const [placedOrder, setPlacedOrder] = useState<Order | null>(null);
 
   const ship = SHIPPING_METHODS.find((s) => s.id === shipping)!;
   const discount = promoOk && promo.toUpperCase() === "MOVA10" ? Math.round(bagSubtotal * 0.1) : 0;
@@ -95,25 +90,7 @@ export function Checkout() {
       if (!form.city.trim()) e.city = "Required";
       if (!form.postal.trim()) e.postal = "Required";
       if (!form.phone.trim()) e.phone = "Required";
-    }
-    if (s === 2 && payment === "card") {
-      if (!/^\d{16}$/.test(card.number.replace(/\s/g, ""))) {
-        setErrors({});
-        pushToast("Card number should be 16 digits", undefined, "neutral");
-        return false;
-      }
-      if (!/^\d{2}\/\d{2}$/.test(card.expiry)) {
-        pushToast("Expiry should read MM/YY", undefined, "neutral");
-        return false;
-      }
-      if (!/^\d{3,4}$/.test(card.cvc)) {
-        pushToast("Enter the 3-digit security code", undefined, "neutral");
-        return false;
-      }
-      if (!card.name.trim()) {
-        pushToast("Add the name on the card", undefined, "neutral");
-        return false;
-      }
+      if (!form.country.trim()) e.country = "Select a country.";
     }
     setErrors(e);
     return Object.keys(e).length === 0;
@@ -123,101 +100,12 @@ export function Checkout() {
     if (validateStep(step)) setStep((s) => Math.min(s + 1, 3));
   };
 
-  /* ————— Place order ————— */
-
-  const confirmOrder = async () => {
-    setPlacing(true);
-    const order = await apiPlaceOrder({
-      items: bag,
-      email: form.email,
-      address: {
-        id: `a${Date.now()}`,
-        label: "Delivery",
-        firstName: form.firstName,
-        lastName: form.lastName,
-        street: form.street,
-        city: form.city,
-        postal: form.postal,
-        country: form.country,
-        phone: form.phone,
-      },
-      shippingMethod: ship.label,
-      shippingCost: ship.price,
-      promo: promoOk ? promo.toUpperCase() : undefined,
-    });
-    placeOrder(order);
-    setPlacing(false);
-    setPlacedOrder(order);
-    window.scrollTo({ top: 0, behavior: "smooth" });
-  };
-
   const applyPromo = async () => {
     if (!promo.trim()) return;
     const res = await apiValidatePromo(promo);
     setPromoOk(res.ok);
     pushToast(res.message, undefined, res.ok ? "success" : "neutral");
   };
-
-  /* ————— Confirmation ————— */
-
-  if (placedOrder) {
-    return (
-      <div className="mx-auto max-w-2xl px-5 pb-32 pt-40 text-center md:px-10">
-        <motion.div
-          initial={{ opacity: 0, y: 24 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.8, ease: [0.22, 0.61, 0.36, 1] }}
-        >
-          <span className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-espresso text-ivory">
-            <IconCheck className="h-6 w-6" />
-          </span>
-          <p className="label-luxe mt-8 text-espresso/50">Order {placedOrder.number}</p>
-          <h1 className="serif mt-4 text-4xl font-medium leading-tight text-espresso md:text-5xl">
-            The atelier has received your order.
-          </h1>
-          <p className="mx-auto mt-6 max-w-md text-[14.5px] font-light leading-[1.9] text-espresso/65">
-            A confirmation has been sent to {form.email}. Your pieces will be
-            finished, inspected and dispatched — estimated delivery{" "}
-            {placedOrder.deliveryEstimate.toLowerCase()}.
-          </p>
-          <div className="mx-auto mt-10 max-w-sm border border-line bg-parchment p-6 text-left">
-            {placedOrder.items.map((it) => (
-              <div key={it.productId + it.size} className="flex items-center gap-4 py-2">
-                <div className="h-14 w-11 shrink-0 overflow-hidden bg-ivory">
-                  <SmartImage src={it.image} alt={it.name} className="h-full w-full" />
-                </div>
-                <div className="min-w-0 flex-1">
-                  <p className="truncate serif text-[14.5px] text-espresso">{it.name}</p>
-                  <p className="text-[11.5px] font-light text-espresso/55">
-                    {it.colorName} · {it.size} · ×{it.qty}
-                  </p>
-                </div>
-                <p className="text-[13px] text-espresso">{formatPrice(it.price * it.qty)}</p>
-              </div>
-            ))}
-            <div className="mt-3 flex items-baseline justify-between border-t border-linedark pt-4">
-              <span className="label-caps text-espresso/60">Total</span>
-              <span className="serif text-xl text-espresso">{formatPrice(placedOrder.total)}</span>
-            </div>
-          </div>
-          <div className="mt-10 flex flex-wrap items-center justify-center gap-8">
-            <Link
-              to={`/account/orders/${placedOrder.id}`}
-              className="bg-espresso px-8 py-4 text-[11px] font-medium uppercase tracking-[0.24em] text-ivory transition-colors hover:bg-bark"
-            >
-              Follow your order
-            </Link>
-            <Link
-              to="/shop"
-              className="text-[11px] font-medium uppercase tracking-[0.24em] text-espresso underline decoration-linedark underline-offset-4 hover:text-bronze"
-            >
-              Continue exploring
-            </Link>
-          </div>
-        </motion.div>
-      </div>
-    );
-  }
 
   if (bag.length === 0) {
     return (
@@ -333,7 +221,7 @@ export function Checkout() {
                       <Field label="Postal code" error={errors.postal} value={form.postal} onChange={(v) => setForm({ ...form, postal: v })} />
                     </div>
                     <div className="grid gap-5 sm:grid-cols-2">
-                      <Field label="Country" value={form.country} onChange={(v) => setForm({ ...form, country: v })} />
+                      <Field label="Country" error={errors.country} value={form.country} onChange={(v) => setForm({ ...form, country: v })} />
                       <Field label="Phone" error={errors.phone} value={form.phone} onChange={(v) => setForm({ ...form, phone: v })} />
                     </div>
                   </div>
@@ -385,39 +273,21 @@ export function Checkout() {
                     ))}
                   </div>
 
-                  {payment === "card" && (
-                    <div className="mt-7 space-y-5">
-                      <Field label="Card number" placeholder="1234 5678 9012 3456" value={card.number} onChange={(v) => setCard({ ...card, number: v.replace(/[^\d]/g, "").replace(/(.{4})/g, "$1 ").trim() })} inputMode="numeric" />
-                      <Field label="Name on card" value={card.name} onChange={(v) => setCard({ ...card, name: v })} />
-                      <div className="grid grid-cols-2 gap-5">
-                        <Field label="Expiry" placeholder="MM/YY" value={card.expiry} onChange={(v) => {
-                          const digits = v.replace(/[^\d]/g, "");
-                          const next = digits.length > 2 ? `${digits.slice(0, 2)}/${digits.slice(2, 4)}` : digits;
-                          setCard({ ...card, expiry: next });
-                        }} />
-                        <Field label="Security code" placeholder="CVC" value={card.cvc} onChange={(v) => setCard({ ...card, cvc: v.replace(/[^\d]/g, "").slice(0, 4) })} inputMode="numeric" />
-                      </div>
-                      <p className="flex items-center gap-2.5 text-[12px] font-light text-espresso/50">
-                        <IconLock className="h-4 w-4" /> Encrypted at checkout. The house never sees your card details.
-                      </p>
+                  <div className="mt-7 border border-line bg-parchment px-6 py-7">
+                    <p className="label-caps text-espresso/50">Hosted payment connection</p>
+                    <p className="serif mt-3 text-2xl text-espresso">Secure payment is being connected.</p>
+                    <p className="mt-3 text-[13px] font-light leading-7 text-espresso/65">
+                      MOVA will use a hosted payment provider and a trusted server to verify payments. This page will never collect or store card numbers, expiry dates or security codes.
+                    </p>
+                    <div className="mt-6 grid gap-2 sm:grid-cols-3">
+                      {PAYMENT_METHODS.map((method) => (
+                        <div key={method.id} className="border border-linedark px-3 py-3 text-center">
+                          <p className="text-[12px] text-espresso">{method.label}</p>
+                          <p className="mt-1 text-[9px] uppercase tracking-[0.14em] text-espresso/40">Not connected</p>
+                        </div>
+                      ))}
                     </div>
-                  )}
-
-                  {payment === "klarna" && (
-                    <p className="mt-7 border border-line bg-parchment px-6 py-6 text-[13.5px] font-light leading-relaxed text-espresso/65">
-                      Pay in three interest-free instalments, or in full after
-                      delivery. You'll be guided through Klarna's flow to
-                      complete the order.
-                    </p>
-                  )}
-
-                  {payment === "bank" && (
-                    <p className="mt-7 border border-line bg-parchment px-6 py-6 text-[13.5px] font-light leading-relaxed text-espresso/65">
-                      The house will email an invoice and transfer details. Your
-                      pieces are reserved for 72 hours while payment is
-                      arranged.
-                    </p>
-                  )}
+                  </div>
                 </section>
               )}
 
@@ -428,7 +298,7 @@ export function Checkout() {
                     <ReviewRow label="Contact" value={`${form.firstName} ${form.lastName} · ${form.email}`} />
                     <ReviewRow label="Delivery" value={`${form.street}, ${form.postal} ${form.city}, ${form.country}`} />
                     <ReviewRow label="Shipping" value={`${ship.label} — ${ship.detail}`} />
-                    <ReviewRow label="Payment" value={PAYMENT_METHODS.find((p) => p.id === payment)?.label ?? ""} />
+                    <ReviewRow label="Payment" value="Hosted provider connection pending" />
                     {promoOk && <ReviewRow label="Promotion" value={`${promo.toUpperCase()} · −${formatPrice(discount)}`} />}
                   </div>
                   <p className="mt-5 text-[12.5px] font-light leading-relaxed text-espresso/55">
@@ -458,20 +328,18 @@ export function Checkout() {
                 Continue
               </button>
             ) : (
-              <button
-                onClick={confirmOrder}
-                disabled={placing}
-                className="flex items-center gap-3 bg-espresso px-10 py-4 text-[11px] font-medium uppercase tracking-[0.22em] text-ivory transition-colors hover:bg-bark disabled:opacity-60"
-              >
-                {placing ? (
-                  <>
-                    <span className="h-3.5 w-3.5 animate-spin rounded-full border border-ivory/30 border-t-ivory" />
-                    Placing order…
-                  </>
-                ) : (
-                  <>Place order · {formatPrice(total)}</>
-                )}
-              </button>
+              <div className="text-right">
+                <button
+                  type="button"
+                  disabled
+                  className="cursor-not-allowed bg-espresso/40 px-10 py-4 text-[11px] font-medium uppercase tracking-[0.22em] text-ivory"
+                >
+                  Secure checkout not yet available
+                </button>
+                <p className="mt-2 max-w-xs text-[11px] leading-5 text-espresso/50">
+                  Orders will open when the hosted payment provider and verified order backend are ready.
+                </p>
+              </div>
             )}
           </div>
         </div>
