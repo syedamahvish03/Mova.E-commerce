@@ -62,27 +62,27 @@ try {
   await vite.close();
 }
 
-const categoryNames = [...new Set(products.map((product) => product.category))];
+const categoryNames: string[] = [...new Set<string>(products.map((product: Product) => product.category))];
 
 const records: SeedRecord[] = [
-  ...products.map((product) => ({
+  ...products.map((product: Product) => ({
     collection: "products",
     id: product.id,
     data: {
       ...product,
       status: "draft",
       sku: `MV-${product.id.toUpperCase()}`,
-      inventory: Object.fromEntries(product.sizes.map((size) => [size, 0])),
+      inventory: Object.fromEntries(product.sizes.map((size: string) => [size, 0])),
       bestseller: product.isSignature ?? false,
       lastUpdated: new Date().toISOString(),
     },
   })),
-  ...collections.map((item) => ({
+  ...collections.map((item: Collection) => ({
     collection: "collections",
     id: "id" in item && typeof item.id === "string" ? item.id : item.slug,
     data: { ...item, status: "published" },
   })),
-  ...stories.map((item) => ({
+  ...stories.map((item: EditorialStory) => ({
     collection: "editorials",
     id: "id" in item && typeof item.id === "string" ? item.id : item.slug,
     data: { ...item, status: "published" },
@@ -92,10 +92,10 @@ const records: SeedRecord[] = [
     id: slugify(name),
     data: {
       label: name,
-      women: products.some((product) => product.category === name && product.gender === "women"),
-      men: products.some((product) => product.category === name && product.gender === "men"),
+      women: products.some((product: Product) => product.category === name && product.gender === "women"),
+      men: products.some((product: Product) => product.category === name && product.gender === "men"),
       blurb: "",
-      image: products.find((product) => product.category === name)?.images?.[0] ?? "",
+      image: products.find((product: Product) => product.category === name)?.images?.[0] ?? "",
       isActive: true,
       displayOrder: index + 1,
     },
