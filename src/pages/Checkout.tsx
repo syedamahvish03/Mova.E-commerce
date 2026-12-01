@@ -8,7 +8,7 @@ import { useAuth } from "@/store/AuthContext";
 import { SmartImage } from "@/components/ui/SmartImage";
 import { EmptyState } from "@/components/ui/states";
 import { Reveal } from "@/components/ui/Reveal";
-import { IconCheck, IconLock, IconTruck } from "@/components/ui/icons";
+import { IconCheck, IconTruck } from "@/components/ui/icons";
 import { formatPrice } from "@/lib/format";
 import { cn } from "@/utils/cn";
 
