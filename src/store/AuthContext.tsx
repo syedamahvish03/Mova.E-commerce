@@ -43,17 +43,35 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (!isFirebaseConfigured) return;
-    return observeIdentity((identity) => {
-      const profile = identity ? identityProfile(identity) : null;
-      setUser(profile);
-      if (profile) updateProfile({ email: profile.email, firstName: profile.firstName, lastName: profile.lastName });
+    return observeIdentity(async (identity) => {
+      if (!identity) {
+        setUser(null);
+        return;
+      }
+      try {
+        const { hasStaffClaim } = await import("@/lib/services/firebaseIdentity");
+        if (await hasStaffClaim(identity)) {
+          setUser(null);
+          return;
+        }
+        const profile = identityProfile(identity);
+        setUser(profile);
+        updateProfile({ email: profile.email, firstName: profile.firstName, lastName: profile.lastName });
+      } catch {
+        setUser(null);
+      }
     });
   }, [updateProfile]);
 
   const signIn = useCallback(async (email: string, password: string): Promise<AuthResult> => {
     if (!isFirebaseConfigured) {
       if (!import.meta.env.DEV) return { ok: false, errors: { general: "Customer sign-in is not configured yet. Please try again later." } };
-      return apiSignIn(email, password);
+      const result = await apiSignIn(email, password);
+      if (result.ok && result.user) {
+        setUser(result.user);
+        updateProfile({ email: result.user.email, firstName: result.user.firstName, lastName: result.user.lastName });
+      }
+      return result;
     }
     try {
       const profile = await authenticateIdentity(email.trim(), password);
@@ -68,7 +86,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const signUp = useCallback(async (input: SignUpInput): Promise<AuthResult> => {
     if (!isFirebaseConfigured) {
       if (!import.meta.env.DEV) return { ok: false, errors: { general: "Customer registration is not configured yet. Please try again later." } };
-      return apiSignUp(input);
+      const result = await apiSignUp(input);
+      if (result.ok && result.user) {
+        setUser(result.user);
+        updateProfile({ email: result.user.email, firstName: result.user.firstName, lastName: result.user.lastName });
+      }
+      return result;
     }
     try {
       const profile = await createIdentity(input.email.trim(), input.password, input.firstName, input.lastName);
