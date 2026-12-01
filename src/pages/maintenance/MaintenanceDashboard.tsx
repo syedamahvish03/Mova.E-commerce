@@ -3,6 +3,7 @@ import { collection, getDocs, limit, query } from "firebase/firestore";
 import { useNavigate } from "react-router-dom";
 import { firestore, isFirebaseConfigured } from "@/lib/firebase";
 import { useDeveloper } from "@/store/DeveloperContext";
+import { BRAND } from "@/lib/brand";
 
 type HealthState = "checking" | "connected" | "unavailable" | "not-configured";
 
@@ -48,7 +49,7 @@ export function MaintenanceDashboard() {
       <div className="mx-auto max-w-5xl">
         <header className="flex flex-wrap items-start justify-between gap-5 border-b border-[#d9d1c5] pb-7">
           <div>
-            <p className="text-[10px] uppercase tracking-[0.28em] text-[#9a7951]">MOVA · Private maintenance</p>
+            <p className="text-[10px] uppercase tracking-[0.28em] text-[#9a7951]">{BRAND.name} · Private maintenance</p>
             <h1 className="mt-3 font-serif text-3xl font-light sm:text-4xl">System health</h1>
             <p className="mt-2 text-sm text-[#756c61]">Signed in as {developer?.email}</p>
           </div>
