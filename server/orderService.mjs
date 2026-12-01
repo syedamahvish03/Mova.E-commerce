@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 
 export class HttpError extends Error {
   constructor(status, message) {
@@ -25,6 +25,9 @@ function parseJsonEnv(name, fallback) {
 
 export function readCommerceConfig({ requireCod = false } = {}) {
   const currency = requiredEnv("STORE_CURRENCY").toUpperCase();
+  if (currency !== "EUR") {
+    throw new HttpError(503, "The current catalogue is priced in EUR. Configure a currency conversion strategy before accepting another currency.");
+  }
   const allowedCountries = requiredEnv("ALLOWED_SHIPPING_COUNTRIES")
     .split(",")
     .map((value) => value.trim().toUpperCase())
@@ -205,6 +208,7 @@ export async function createCashOnDeliveryOrder({ db, uid, email, body, idempote
     throw new HttpError(400, "A valid Idempotency-Key header is required.");
   }
 
+  const requestHash = createHash("sha256").update(JSON.stringify(input)).digest("hex");
   const orderId = randomUUID();
   const orderNumber = `MOVA-${orderId.slice(0, 8).toUpperCase()}`;
   const userOrderRef = db.doc(`users/${uid}/orders/${orderId}`);
@@ -215,6 +219,9 @@ export async function createCashOnDeliveryOrder({ db, uid, email, body, idempote
   return db.runTransaction(async (transaction) => {
     const existingIdempotency = await transaction.get(idempotencyRef);
     if (existingIdempotency.exists) {
+      if (existingIdempotency.data().requestHash !== requestHash) {
+        throw new HttpError(409, "This Idempotency-Key was already used for a different checkout request.");
+      }
       const existingOrderId = existingIdempotency.data().orderId;
       const existingOrderRef = db.doc(`users/${uid}/orders/${existingOrderId}`);
       const existingOrder = await transaction.get(existingOrderRef);
@@ -273,7 +280,7 @@ export async function createCashOnDeliveryOrder({ db, uid, email, body, idempote
     }
     transaction.create(userOrderRef, order);
     transaction.create(globalOrderRef, order);
-    transaction.create(idempotencyRef, { orderId, createdAt: now });
+    transaction.create(idempotencyRef, { orderId, requestHash, createdAt: now });
     return order;
   });
 }
@@ -330,7 +337,13 @@ export async function updateOrderStatus({ db, orderId, status }) {
     for (const [productId, inventory] of stockUpdates) {
       transaction.update(db.doc(`products/${productId}`), { inventory, lastUpdated: now });
     }
-    const patch = { status, updatedAt: now };
+    const patch = {
+      status,
+      updatedAt: now,
+      ...(status === "delivered" && order.paymentMethod === "cash_on_delivery"
+        ? { paymentStatus: "paid" }
+        : {}),
+    };
     transaction.update(globalOrderRef, patch);
     transaction.update(userOrderRef, patch);
     return { ...order, ...patch, id: orderId };
