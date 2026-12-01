@@ -18,6 +18,7 @@ import {
   IconUser,
 } from "@/components/ui/icons";
 import { cn } from "@/utils/cn";
+import { BRAND } from "@/lib/brand";
 import campaignLoafer from "@/assets/campaign-loafer.jpg";
 import campaignSneaker from "@/assets/campaign-sneaker.jpg";
 import atelierImg from "@/assets/atelier.jpg";
@@ -209,14 +210,14 @@ export function Header() {
           {/* Wordmark */}
           <Link
             to="/"
-            aria-label="MOVA — home"
+            aria-label={`${BRAND.name} — home`}
             className={cn(
               "serif justify-self-center px-4 py-5 text-[26px] font-semibold uppercase tracking-[0.42em] transition-colors duration-500",
               onHome && !scrolled && !active ? "text-ivory" : "text-espresso"
             )}
             style={{ textShadow: onHome && !scrolled && !active ? "0 1px 24px rgba(30,24,18,0.35)" : "none" }}
           >
-            MOVA
+            {BRAND.logoUrl ? <img src={BRAND.logoUrl} alt={BRAND.name} className="max-h-8 max-w-[170px] object-contain" /> : BRAND.name}
           </Link>
 
           {/* Right — actions */}
