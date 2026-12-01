@@ -58,7 +58,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           return;
         }
         const profile = identityProfile(identity);
-        void syncCustomerProfile(identity).catch(() => undefined);
+        await syncCustomerProfile(identity).catch(() => undefined);
         setUser(profile);
         setAccountId(identity.uid);
         updateProfile({ email: profile.email, firstName: profile.firstName, lastName: profile.lastName });
@@ -83,6 +83,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     try {
       const profile = await authenticateIdentity(email.trim(), password);
       const identity = firebaseAuth?.currentUser;
+      if (identity) await syncCustomerProfile(identity).catch(() => undefined);
       if (identity && await hasStaffClaim(identity)) {
         await signOutIdentity();
         setAccountId(null);
@@ -111,7 +112,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
     try {
       const profile = await createIdentity(input.email.trim(), input.password, input.firstName, input.lastName);
-      if (firebaseAuth?.currentUser) void syncCustomerProfile(firebaseAuth.currentUser).catch(() => undefined);
+      if (firebaseAuth?.currentUser) await syncCustomerProfile(firebaseAuth.currentUser).catch(() => undefined);
       setUser(profile);
       setAccountId(profile.uid);
       updateProfile({ email: profile.email, firstName: profile.firstName, lastName: profile.lastName });
