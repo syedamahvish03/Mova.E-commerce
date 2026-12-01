@@ -1,10 +1,8 @@
 import type {
   AuthUser,
-  BagItem,
   Collection,
   CuratorIntent,
   EditorialStory,
-  Order,
   Product,
   ProductFilters,
   SearchResults,
@@ -331,65 +329,6 @@ export const apiCuratorRespond = async (
       "A gift for someone who has everything",
     ],
   };
-};
-
-/* ——— Orders ——— */
-
-export interface PlaceOrderInput {
-  items: BagItem[];
-  email: string;
-  address: Order["address"];
-  shippingMethod: string;
-  shippingCost: number;
-  promo?: string;
-}
-
-export const apiPlaceOrder = async (input: PlaceOrderInput): Promise<Order> => {
-  await delay(900);
-  const items = input.items.map((it) => {
-    const p = getProductById(it.productId)!;
-    const color = p.colors.find((c) => c.id === it.colorId);
-    return {
-      productId: p.id,
-      name: p.name,
-      colorName: color?.name ?? "",
-      size: it.size,
-      qty: it.qty,
-      price: p.price,
-      image: p.images[0],
-    };
-  });
-  const subtotal = items.reduce((s, i) => s + i.price * i.qty, 0);
-  const discount = input.promo === "MOVA10" ? Math.round(subtotal * 0.1) : 0;
-  return {
-    id: `o${Date.now()}`,
-    number: `MV-${new Date().toLocaleDateString("en-GB", { day: "2-digit", month: "2-digit" }).replace("/", "")}-${Math.floor(
-      1000 + Math.random() * 9000
-    )}`,
-    placedAt: new Date().toISOString(),
-    status: "confirmed",
-    items,
-    subtotal,
-    shipping: input.shippingCost,
-    discount,
-    total: subtotal + input.shippingCost - discount,
-    address: input.address,
-    deliveryEstimate: "Within 4 working days",
-  };
-};
-
-/* ——— Promo codes ——— */
-
-export const apiValidatePromo = async (
-  code: string
-): Promise<{ ok: boolean; message: string }> => {
-  await delay(500);
-  const c = code.trim().toUpperCase();
-  if (c === "MOVA10")
-    return { ok: true, message: "Applied — 10% off your order." };
-  if (c === "WELCOME")
-    return { ok: true, message: "Applied — complimentary express delivery." };
-  return { ok: false, message: "This code isn't recognised. Check the spelling and try again." };
 };
 
 /* ——— Personalisation (mock for Phase 1) ——— */
