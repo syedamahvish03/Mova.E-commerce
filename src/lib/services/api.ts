@@ -11,9 +11,9 @@ import type {
   UserProfile,
 } from "../types";
 import { getLiveProducts, getProductById } from "../data/products";
-import { getCollection, getLiveCollections } from "../data/collections";
+import { getLiveCollections } from "../data/collections";
 import { useCatalogStore } from "../../store/catalogStore";
-import { EDITORIALS, getStory } from "../data/editorials";
+import { EDITORIALS } from "../data/editorials";
 import { MOCK_USER } from "../data/mockClient";
 import {
   readPublishedCollections,
