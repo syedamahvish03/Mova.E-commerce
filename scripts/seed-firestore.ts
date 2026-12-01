@@ -1,6 +1,7 @@
 import { cert, initializeApp } from "firebase-admin/app";
 import { FieldValue, getFirestore } from "firebase-admin/firestore";
 import { createServer } from "vite";
+import type { EditorialStory, Product, Collection } from "../src/lib/types";
 
 type SeedRecord = {
   collection: string;
@@ -45,9 +46,9 @@ const vite = await createServer({
   appType: "custom",
   logLevel: "error",
 });
-let products;
-let collections;
-let stories;
+let products: Product[];
+let collections: Collection[];
+let stories: EditorialStory[];
 try {
   const [productModule, collectionModule, editorialModule] = await Promise.all([
     vite.ssrLoadModule("/src/lib/data/products.ts"),
