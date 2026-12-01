@@ -9,7 +9,8 @@
     "preview": "vite preview",
     "seed:firestore": "tsx scripts/seed-firestore.ts",
     "set:staff-claim": "tsx scripts/set-staff-claim.ts",
-    "check:scripts": "tsc --noEmit -p tsconfig.scripts.json"
+    "check:scripts": "tsc --noEmit -p tsconfig.scripts.json",
+    "test:firestore-rules": "node scripts/test-firestore-rules.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.116.0",
@@ -33,6 +34,8 @@
     "vite": "7.3.2",
     "vite-plugin-singlefile": "2.3.0",
     "firebase-admin": "^13.0.0",
-    "tsx": "^4.0.0"
+    "tsx": "^4.0.0",
+    "@firebase/rules-unit-testing": "^4.0.1",
+    "firebase-tools": "^14.0.0"
   }
 }
