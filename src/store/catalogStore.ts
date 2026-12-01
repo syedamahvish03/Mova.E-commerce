@@ -427,6 +427,7 @@ export const useCatalogStore = create<CatalogState>()((set, get) => ({
 
 let firstTick = true;
 useCatalogStore.subscribe((state) => {
+  if (isFirebaseConfigured) return;
   if (firstTick) {
     firstTick = false;
     return;
