@@ -13,7 +13,8 @@
     "test:firestore-rules": "node scripts/test-firestore-rules.mjs",
     "start:api": "node server/index.mjs",
     "dev:api": "node --watch server/index.mjs",
-    "check:server": "node --check server/index.mjs && node --check server/orderService.mjs"
+    "check:server": "node --check server/index.mjs && node --check server/orderService.mjs",
+    "test:commerce-api": "node --test scripts/test-order-service.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.116.0",
