@@ -197,6 +197,25 @@ export function Checkout() {
     }
   };
 
+  if (placedOrder) {
+    return (
+      <main className="min-h-screen bg-ivory px-6 pb-24 pt-36 text-espresso">
+        <div className="mx-auto max-w-2xl border border-line bg-parchment px-8 py-12 text-center">
+          <p className="label-caps text-espresso/50">MOVA · Order confirmed</p>
+          <h1 className="serif mt-5 text-4xl font-medium">Thank you.</h1>
+          <p className="mt-4 text-sm font-light leading-7 text-espresso/65">
+            Your order <strong>{placedOrder.number}</strong> has been accepted. Payment is due on delivery.
+          </p>
+          <p className="mt-2 text-sm text-espresso/65">Order total: {formatPrice(placedOrder.total)}</p>
+          <div className="mt-8 flex flex-wrap justify-center gap-3">
+            <Link to="/account" className="btn-primary">View your account</Link>
+            <Link to="/shop" className="btn-secondary">Continue exploring</Link>
+          </div>
+        </div>
+      </main>
+    );
+  }
+
   if (bag.length === 0) {
     return (
       <div className="mx-auto max-w-[1440px] px-5 pb-28 pt-32 md:px-10">
@@ -319,7 +338,7 @@ export function Checkout() {
                   <div className="mt-9">
                     <p className="label-caps text-espresso/45">Shipping method</p>
                     <div className="mt-4 space-y-3">
-                      {SHIPPING_METHODS.map((s) => (
+                      {shippingMethods.map((s) => (
                         <button
                           key={s.id}
                           onClick={() => setShipping(s.id)}
@@ -349,19 +368,28 @@ export function Checkout() {
                 <section aria-label="Payment">
                   <StepHeading n="03" title="Payment" sub="A hosted provider will handle payment once secure checkout is enabled." />
                   <div className="mt-7 border border-line bg-parchment px-6 py-7">
-                    <p className="label-caps text-espresso/50">Hosted payment connection</p>
-                    <p className="serif mt-3 text-2xl text-espresso">Secure payment is being connected.</p>
+                    <p className="label-caps text-espresso/50">Secure payment options</p>
+                    <p className="serif mt-3 text-2xl text-espresso">
+                      {commerceHealthLoading ? "Checking checkout availability." : commerceHealth?.cashOnDeliveryConfigured ? "Cash on delivery is available." : "Secure checkout is not configured yet."}
+                    </p>
                     <p className="mt-3 text-[13px] font-light leading-7 text-espresso/65">
-                      MOVA will use a hosted payment provider and a trusted server to verify payments. This page will never collect or store card numbers, expiry dates or security codes.
+                      {commerceHealth?.cashOnDeliveryConfigured
+                        ? "Your order will be verified by MOVA's server, stock will be reserved securely, and payment will be collected on delivery. Online payments will be enabled after a hosted provider is connected."
+                        : "MOVA will not accept an order until the trusted server, delivery region, shipping rates and payment flow are configured. This page never collects card numbers, expiry dates or security codes."}
                     </p>
                     <div className="mt-6 grid gap-2 sm:grid-cols-3">
-                      {PAYMENT_METHODS.map((method) => (
-                        <div key={method.id} className="border border-linedark px-3 py-3 text-center">
-                          <p className="text-[12px] text-espresso">{method.label}</p>
-                          <p className="mt-1 text-[9px] uppercase tracking-[0.14em] text-espresso/40">Not connected</p>
-                        </div>
-                      ))}
+                      {PAYMENT_METHODS.map((method) => {
+                        const available = method.id === "cod" && commerceHealth?.cashOnDeliveryConfigured === true;
+                        return (
+                          <div key={method.id} className={cn("border px-3 py-3 text-center", available ? "border-espresso bg-ivory" : "border-linedark")}>
+                            <p className="text-[12px] text-espresso">{method.label}</p>
+                            <p className="mt-1 text-[9px] uppercase tracking-[0.14em] text-espresso/40">{available ? "Available" : "Not connected"}</p>
+                          </div>
+                        );
+                      })}
                     </div>
+                    {commerceError && <p className="mt-4 text-[11px] text-espresso/55">{commerceError}</p>}
+                    {!user?.uid && <p className="mt-4 text-[11px] text-espresso/55">Sign in with a customer account before placing an order.</p>}
                   </div>
                 </section>
               )}
@@ -373,12 +401,13 @@ export function Checkout() {
                     <ReviewRow label="Contact" value={`${form.firstName} ${form.lastName} · ${form.email}`} />
                     <ReviewRow label="Delivery" value={`${form.street}, ${form.postal} ${form.city}, ${form.country}`} />
                     <ReviewRow label="Shipping" value={`${ship.label} — ${ship.detail}`} />
-                    <ReviewRow label="Payment" value="Hosted provider connection pending" />
-                    {promoOk && <ReviewRow label="Promotion" value={`${promo.toUpperCase()} · −${formatPrice(discount)}`} />}
+                    <ReviewRow label="Payment" value={checkoutReady ? "Cash on delivery" : "Secure checkout unavailable"} />
+                    {promoOk && <ReviewRow label="Promotion" value={`${promo.toUpperCase()} · −${formatPrice(displayedDiscount)}`} />}
+                    {serverQuote && <ReviewRow label="Verified total" value={formatPrice(serverQuote.total)} />}
                   </div>
-                  <p className="mt-5 text-[12.5px] font-light leading-relaxed text-espresso/55">
-                    When secure checkout is enabled, the house's terms and return policy will be shown here before an order is placed.
-                  </p>
+                  {quoteError && <p role="alert" className="mt-5 text-[12px] leading-relaxed text-espresso/70">{quoteError}</p>}
+                  {!serverQuote && checkoutReady && !quoteError && <p className="mt-5 text-[12px] text-espresso/50">Verifying prices, stock, shipping and tax with the secure server…</p>}
+                  {!checkoutReady && <p className="mt-5 text-[12px] leading-relaxed text-espresso/55">No order can be placed until the secure commerce service is configured and your customer account is signed in.</p>}
                 </section>
               )}
             </motion.div>
