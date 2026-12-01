@@ -79,13 +79,25 @@ const records: SeedRecord[] = [
   })),
   ...collections.map((item: Collection) => ({
     collection: "collections",
-    id: "id" in item && typeof item.id === "string" ? item.id : item.slug,
-    data: { ...item, status: "published" },
+    id: item.id,
+    data: {
+      ...item,
+      image: /^https?:\\/\\//i.test(item.image)
+        ? item.image
+        : products.find((product: Product) => item.productIds.includes(product.id))?.images[0] ?? products[0]?.images[0] ?? "",
+      status: "published",
+    },
   })),
   ...stories.map((item: EditorialStory) => ({
     collection: "editorials",
-    id: "id" in item && typeof item.id === "string" ? item.id : item.slug,
-    data: { ...item, status: "published" },
+    id: item.id,
+    data: {
+      ...item,
+      image: /^https?:\\/\\//i.test(item.image)
+        ? item.image
+        : products.find((product: Product) => item.productIds?.includes(product.id))?.images[0] ?? products[0]?.images[0] ?? "",
+      status: "published",
+    },
   })),
   ...categoryNames.map((name, index) => ({
     collection: "categories",
