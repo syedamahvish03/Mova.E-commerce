@@ -287,7 +287,7 @@ export async function createCashOnDeliveryOrder({ db, uid, email, body, idempote
 
 
 export async function updateOrderStatus({ db, orderId, status }) {
-  const allowed = new Set(["confirmed", "processing", "shipped", "delivered", "cancelled"]);
+  const allowed = new Set(["confirmed", "processing", "in-preparation", "shipped", "out-for-delivery", "delivered", "cancelled"]);
   if (!allowed.has(status)) throw new HttpError(400, "Choose a valid order status.");
   if (!/^[A-Za-z0-9_-]{1,100}$/.test(orderId)) throw new HttpError(400, "Invalid order ID.");
 
@@ -303,8 +303,10 @@ export async function updateOrderStatus({ db, orderId, status }) {
     const currentStatus = String(order.status ?? "confirmed");
     const transitions = {
       confirmed: new Set(["processing", "cancelled"]),
-      processing: new Set(["shipped", "cancelled"]),
-      shipped: new Set(["delivered"]),
+      processing: new Set(["in-preparation", "cancelled"]),
+      "in-preparation": new Set(["shipped", "cancelled"]),
+      shipped: new Set(["out-for-delivery"]),
+      "out-for-delivery": new Set(["delivered"]),
       delivered: new Set(),
       cancelled: new Set(),
     };
