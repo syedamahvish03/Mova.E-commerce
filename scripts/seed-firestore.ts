@@ -1,8 +1,6 @@
 import { cert, initializeApp } from "firebase-admin/app";
 import { FieldValue, getFirestore } from "firebase-admin/firestore";
-import { getLiveProducts } from "../src/lib/data/products";
-import { getLiveCollections } from "../src/lib/data/collections";
-import { EDITORIALS } from "../src/lib/data/editorials";
+import { createServer } from "vite";
 
 type SeedRecord = {
   collection: string;
@@ -39,9 +37,29 @@ db.settings({ ignoreUndefinedProperties: true });
 const slugify = (value: string) =>
   value.toLowerCase().trim().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 
-const products = getLiveProducts();
-const collections = getLiveCollections();
-const stories = EDITORIALS;
+// Load the existing TypeScript catalogue through Vite so local image assets and
+// the @ alias resolve exactly as they do in the storefront build.
+const vite = await createServer({
+  configFile: "./vite.config.ts",
+  server: { middlewareMode: true },
+  appType: "custom",
+  logLevel: "error",
+});
+let products;
+let collections;
+let stories;
+try {
+  const [productModule, collectionModule, editorialModule] = await Promise.all([
+    vite.ssrLoadModule("/src/lib/data/products.ts"),
+    vite.ssrLoadModule("/src/lib/data/collections.ts"),
+    vite.ssrLoadModule("/src/lib/data/editorials.ts"),
+  ]);
+  products = productModule.PRODUCTS;
+  collections = collectionModule.COLLECTIONS;
+  stories = editorialModule.EDITORIALS;
+} finally {
+  await vite.close();
+}
 
 const categoryNames = [...new Set(products.map((product) => product.category))];
 
