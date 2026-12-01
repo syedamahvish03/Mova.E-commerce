@@ -1,8 +1,8 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { AnimatePresence, motion } from "framer-motion";
 import { getProductById } from "@/lib/data/products";
-import { apiValidatePromo } from "@/lib/services/api";
+import { createCashOnDeliveryOrder, fetchCommerceHealth, requestCheckoutQuote, type CheckoutQuote, type CheckoutRequest, type CommerceHealth } from "@/lib/services/commerceApi";
 import { useShop } from "@/store/ShopContext";
 import { useAuth } from "@/store/AuthContext";
 import { SmartImage } from "@/components/ui/SmartImage";
@@ -11,13 +11,13 @@ import { Reveal } from "@/components/ui/Reveal";
 import { IconCheck, IconTruck } from "@/components/ui/icons";
 import { formatPrice } from "@/lib/format";
 import { cn } from "@/utils/cn";
+import type { Order } from "@/lib/types";
 
 const STEPS = ["Contact", "Delivery", "Payment", "Review"] as const;
 
 const SHIPPING_METHODS = [
   { id: "standard", label: "Standard", detail: "2–4 working days", price: 0 },
-  { id: "express", label: "Express", detail: "1–2 working days", price: 20 },
-  { id: "white-glove", label: "Atelier delivery", detail: "Presented by courier, with the house's care set", price: 40 },
+  { id: "express", label: "Express", detail: "Delivery estimate to be confirmed", price: 20 },
 ] as const;
 
 const PAYMENT_METHODS = [
@@ -49,7 +49,7 @@ const EMPTY_FORM: FormState = {
 };
 
 export function Checkout() {
-  const { bag, bagSubtotal, profile, pushToast } = useShop();
+  const { bag, bagSubtotal, profile, pushToast, placeOrder } = useShop();
   const { user } = useAuth();
 
   const [step, setStep] = useState(0);
@@ -63,8 +63,20 @@ export function Checkout() {
   const [shipping, setShipping] = useState<(typeof SHIPPING_METHODS)[number]["id"]>("standard");
   const [promo, setPromo] = useState("");
   const [promoOk, setPromoOk] = useState(false);
+  const [commerceHealth, setCommerceHealth] = useState<CommerceHealth | null>(null);
+  const [commerceHealthLoading, setCommerceHealthLoading] = useState(true);
+  const [commerceError, setCommerceError] = useState("");
+  const [serverQuote, setServerQuote] = useState<CheckoutQuote | null>(null);
+  const [quoteError, setQuoteError] = useState("");
+  const [isPlacing, setIsPlacing] = useState(false);
+  const [placedOrder, setPlacedOrder] = useState<Order | null>(null);
 
-  const ship = SHIPPING_METHODS.find((s) => s.id === shipping)!;
+  const shippingMethods = SHIPPING_METHODS.map((method) => ({
+    ...method,
+    price: commerceHealth?.shippingRates?.[method.id as "standard" | "express"] ?? method.price,
+    detail: commerceHealth?.deliveryEstimates?.[method.id as "standard" | "express"] ?? method.detail,
+  }));
+  const ship = shippingMethods.find((s) => s.id === shipping)!;
   const discount = promoOk && promo.toUpperCase() === "MOVA10" ? Math.round(bagSubtotal * 0.1) : 0;
   const total = bagSubtotal + ship.price - discount;
 
@@ -75,6 +87,58 @@ export function Checkout() {
         .filter((x) => x.p),
     [bag]
   );
+
+  const checkoutRequest = useMemo<CheckoutRequest>(() => ({
+    items: bag.map((item) => ({
+      productId: item.productId,
+      size: item.size,
+      colorId: item.colorId,
+      quantity: item.qty,
+    })),
+    shippingAddress: {
+      firstName: form.firstName,
+      lastName: form.lastName,
+      street: form.street,
+      city: form.city,
+      postal: form.postal,
+      country: form.country.trim().toUpperCase(),
+      phone: form.phone,
+    },
+    shippingMethod: shipping as "standard" | "express",
+    promoCode: promoOk ? promo.trim().toUpperCase() : "",
+  }), [bag, form.firstName, form.lastName, form.street, form.city, form.postal, form.country, form.phone, shipping, promoOk, promo]);
+
+  const checkoutReady = commerceHealth?.cashOnDeliveryConfigured === true && Boolean(user?.uid);
+
+  useEffect(() => {
+    let active = true;
+    fetchCommerceHealth()
+      .then((health) => { if (active) setCommerceHealth(health); })
+      .catch((error) => { if (active) setCommerceError(error instanceof Error ? error.message : "Commerce API unavailable."); })
+      .finally(() => { if (active) setCommerceHealthLoading(false); });
+    return () => { active = false; };
+  }, []);
+
+  useEffect(() => {
+    if (step !== 3 || !checkoutReady) {
+      setServerQuote(null);
+      setQuoteError("");
+      return;
+    }
+    let active = true;
+    setServerQuote(null);
+    setQuoteError("");
+    requestCheckoutQuote(checkoutRequest)
+      .then((quote) => { if (active) setServerQuote(quote); })
+      .catch((error) => { if (active) setQuoteError(error instanceof Error ? error.message : "The server could not verify this order."); });
+    return () => { active = false; };
+  }, [step, checkoutReady, checkoutRequest]);
+
+  const displayedSubtotal = serverQuote?.subtotal ?? bagSubtotal;
+  const displayedDiscount = serverQuote?.discount ?? discount;
+  const displayedShipping = serverQuote?.shipping ?? ship.price;
+  const displayedTax = serverQuote?.tax ?? 0;
+  const displayedTotal = serverQuote?.total ?? total;
 
   /* ————— Validation ————— */
 
@@ -102,9 +166,35 @@ export function Checkout() {
 
   const applyPromo = async () => {
     if (!promo.trim()) return;
-    const res = await apiValidatePromo(promo);
-    setPromoOk(res.ok);
-    pushToast(res.message, undefined, res.ok ? "success" : "neutral");
+    if (!checkoutReady) {
+      pushToast("Promotion validation is not available yet", "Codes are checked by the secure server when checkout is enabled.", "neutral");
+      return;
+    }
+    try {
+      const quote = await requestCheckoutQuote({ ...checkoutRequest, promoCode: promo.trim().toUpperCase() });
+      setServerQuote(quote);
+      setPromoOk(quote.discount > 0);
+      pushToast(quote.discount > 0 ? "Promotion applied" : "Code accepted with no discount", undefined, quote.discount > 0 ? "success" : "neutral");
+    } catch (error) {
+      setPromoOk(false);
+      setServerQuote(null);
+      pushToast(error instanceof Error ? error.message : "This promotion could not be verified.", undefined, "neutral");
+    }
+  };
+
+  const confirmOrder = async () => {
+    if (!checkoutReady || !serverQuote || isPlacing) return;
+    setIsPlacing(true);
+    try {
+      const order = await createCashOnDeliveryOrder(checkoutRequest);
+      placeOrder(order);
+      setPlacedOrder(order);
+      pushToast("Order placed", `Your order ${order.number} has been confirmed.`, "success");
+    } catch (error) {
+      pushToast("Order could not be placed", error instanceof Error ? error.message : "Please try again.", "neutral");
+    } finally {
+      setIsPlacing(false);
+    }
   };
 
   if (bag.length === 0) {
