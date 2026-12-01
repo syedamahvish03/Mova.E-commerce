@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { cn } from "@/utils/cn";
+import { BRAND } from "@/lib/brand";
 
 /* Image with warm house grade + graceful failure state. */
 
@@ -14,7 +15,7 @@ export function SmartImage({
   className,
   imgClassName,
   eager,
-  fallbackLabel = "MOVA",
+  fallbackLabel = BRAND.name,
 }: {
   src: string;
   alt: string;
