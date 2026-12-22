@@ -57,13 +57,13 @@ Replace the example addresses with the intended existing Firebase Auth accounts.
 ## 4. Free-plan boundaries and safety
 
 - Keep the project on Spark. Do not add a billing account.
-- Firebase Cloud Storage is not included in the Spark-plan design. Existing product images remain on their current remote URLs. The admin image manager accepts hosted HTTPS image URLs and disables direct uploads; choose a separate free image host before enabling uploads.
+- Firebase Cloud Storage is not included in the Spark-plan design. Existing product images remain on their current remote URLs. The admin image manager supports hosted HTTPS image URLs and optional signed direct uploads to ImageKit. ImageKit credentials are stored only as server environment secrets; never put its private key in a Vite variable or commit it. See [COMMERCE_API.md](./COMMERCE_API.md) for the free-tier quota and upload details.
 - Never commit service-account keys, private keys, or `.env.local`.
 - Firebase web-app configuration is public client configuration; it is not an Admin SDK credential.
 - Signed-in customer carts, wishlists, saved-for-later items, addresses, and profile data are scoped to the Firebase UID; guest shopping state is kept separately in the browser.
 - Customer order history is read-only from the browser. The trusted commerce API validates price and inventory, reserves stock, and creates cash-on-delivery orders.
 - Card numbers and CVC values must never be stored in Firestore or local storage. A hosted payment provider and verified webhook are required before real payments can be enabled.
-- The hidden developer maintenance role and brand-admin role must be assigned through trusted server-side custom claims. Public sign-up cannot grant staff permissions. The developer role can read technical diagnostics only; it cannot read unpublished catalogue data or customer/order records.
+- The hidden developer maintenance role and brand-admin role must be assigned through trusted server-side custom claims. Public sign-up cannot grant staff permissions. The developer role can read technical diagnostics only; it cannot read unpublished products, collections, editorials, customer records, or orders.
 
 The trusted commerce API is implemented in `server/` and has automated tests for server pricing, inventory, COD orders, idempotency, cancellation/restocking, and fulfilment transitions. It is not yet hosted. The storefront accepts COD orders only when the API is deployed and its health endpoint confirms Firestore and all required store configuration. Online card payments remain disabled until a hosted payment provider and verified webhook are integrated. See [COMMERCE_API.md](./COMMERCE_API.md).
 
