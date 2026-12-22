@@ -224,3 +224,27 @@ test("made-to-order footwear can be ordered without stock reservation", async ()
   await updateOrderStatus({ db, orderId: order.id, status: "cancelled", actorUid: "brand-admin-1" });
   assert.equal(db.store.get("products/p02").inventory["42"], 0);
 });
+
+test("checkout rejects malformed country codes, phone numbers and oversized address fields", async () => {
+  const db = new FakeFirestore({ "products/p01": product });
+  const invalidCountry = makeRequest(1);
+  invalidCountry.shippingAddress.country = "IND";
+  await assert.rejects(
+    createCheckoutQuote(db, invalidCountry),
+    (error) => error instanceof HttpError && error.status === 400,
+  );
+
+  const invalidPhone = makeRequest(1);
+  invalidPhone.shippingAddress.phone = "call-me-maybe";
+  await assert.rejects(
+    createCheckoutQuote(db, invalidPhone),
+    (error) => error instanceof HttpError && error.status === 400,
+  );
+
+  const oversizedAddress = makeRequest(1);
+  oversizedAddress.shippingAddress.street = "S".repeat(181);
+  await assert.rejects(
+    createCheckoutQuote(db, oversizedAddress),
+    (error) => error instanceof HttpError && error.status === 400,
+  );
+});
