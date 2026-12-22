@@ -19,10 +19,6 @@ service cloud.firestore {
       return signedIn() && request.auth.token.developer == true;
     }
 
-    function isStaffReader() {
-      return isBrandAdmin() || isDeveloper();
-    }
-
     // Public storefront content: only published records are readable.
     match /products/{productId} {
       allow read: if resource.data.status == "published" || isBrandAdmin();
@@ -35,12 +31,12 @@ service cloud.firestore {
     }
 
     match /collections/{collectionId} {
-      allow read: if resource.data.status == "published" || isStaffReader();
+      allow read: if resource.data.status == "published" || isBrandAdmin();
       allow write: if isBrandAdmin();
     }
 
     match /editorials/{editorialId} {
-      allow read: if resource.data.status == "published" || isStaffReader();
+      allow read: if resource.data.status == "published" || isBrandAdmin();
       allow write: if isBrandAdmin();
     }
 
@@ -78,7 +74,6 @@ service cloud.firestore {
     }
 
     // Operational records are private to the brand admin.
-    // Developer access is intentionally limited to non-customer diagnostics.
     match /adminSettings/{documentId} {
       allow read, write: if isBrandAdmin();
     }
