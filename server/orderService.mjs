@@ -90,8 +90,25 @@ export function validateCheckoutInput(body) {
   if (Object.values(shippingAddress).some((value) => !value)) {
     throw new HttpError(400, "Complete every required shipping-address field.");
   }
-  if (shippingAddress.country.length > 80 || shippingAddress.street.length > 180) {
-    throw new HttpError(400, "The shipping address is too long.");
+  const fieldLimits = {
+    firstName: 80,
+    lastName: 80,
+    street: 180,
+    city: 100,
+    postal: 24,
+    country: 2,
+    phone: 32,
+  };
+  for (const [field, maximum] of Object.entries(fieldLimits)) {
+    if (shippingAddress[field].length > maximum) {
+      throw new HttpError(400, `The shipping address ${field} field is too long.`);
+    }
+  }
+  if (!/^[A-Z]{2}$/.test(shippingAddress.country)) {
+    throw new HttpError(400, "Enter the two-letter country code for delivery.");
+  }
+  if (!/^[+0-9(). -]{7,32}$/.test(shippingAddress.phone)) {
+    throw new HttpError(400, "Enter a valid delivery phone number.");
   }
 
   const shippingMethod = String(body.shippingMethod ?? "standard");
