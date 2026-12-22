@@ -248,3 +248,79 @@ test("checkout rejects malformed country codes, phone numbers and oversized addr
     (error) => error instanceof HttpError && error.status === 400,
   );
 });
+
+test("checkout aggregates repeated product-size lines before checking stock", async () => {
+  const db = new FakeFirestore({ "products/p01": { ...product, inventory: { "42": 3 } } });
+  const input = makeRequest(2);
+  input.items.push({ productId: "p01", size: "42", colorId: "black", quantity: 2 });
+  await assert.rejects(
+    createCheckoutQuote(db, input),
+    (error) => error instanceof HttpError && error.status === 409,
+  );
+});
+
+test("order status transitions reject backwards moves and unknown statuses", async () => {
+  const db = new FakeFirestore({ "products/p01": product });
+  const order = await createCashOnDeliveryOrder({
+    db,
+    uid: "customer-transition",
+    email: "transition@example.test",
+    body: makeRequest(1),
+    idempotencyKey: "checkout-transition-001",
+  });
+
+  await updateOrderStatus({ db, orderId: order.id, status: "processing" });
+  await assert.rejects(
+    updateOrderStatus({ db, orderId: order.id, status: "confirmed" }),
+    (error) => error instanceof HttpError && error.status === 409,
+  );
+  await assert.rejects(
+    updateOrderStatus({ db, orderId: order.id, status: "refunded" }),
+    (error) => error instanceof HttpError && error.status === 400,
+  );
+});
+
+test("checkout rejects missing, malformed and oversized request values", async () => {
+  const db = new FakeFirestore({ "products/p01": product });
+  const missingItems = makeRequest(1);
+  missingItems.items = [];
+  await assert.rejects(
+    createCheckoutQuote(db, missingItems),
+    (error) => error instanceof HttpError && error.status === 400,
+  );
+
+  const invalidProductId = makeRequest(1);
+  invalidProductId.items[0].productId = "../private";
+  await assert.rejects(
+    createCheckoutQuote(db, invalidProductId),
+    (error) => error instanceof HttpError && error.status === 400,
+  );
+
+  const oversizedName = makeRequest(1);
+  oversizedName.shippingAddress.firstName = "N".repeat(81);
+  await assert.rejects(
+    createCheckoutQuote(db, oversizedName),
+    (error) => error instanceof HttpError && error.status === 400,
+  );
+
+  const invalidShippingMethod = makeRequest(1);
+  invalidShippingMethod.shippingMethod = "overnight";
+  await assert.rejects(
+    createCheckoutQuote(db, invalidShippingMethod),
+    (error) => error instanceof HttpError && error.status === 400,
+  );
+});
+
+test("COD order creation requires a valid idempotency key", async () => {
+  const db = new FakeFirestore({ "products/p01": product });
+  await assert.rejects(
+    createCashOnDeliveryOrder({
+      db,
+      uid: "customer-idempotency",
+      email: "idempotency@example.test",
+      body: makeRequest(1),
+      idempotencyKey: "short",
+    }),
+    (error) => error instanceof HttpError && error.status === 400,
+  );
+});
