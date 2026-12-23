@@ -29,6 +29,10 @@ export function BagPage() {
     () => storeProducts.filter((product) => product.status === "published"),
     [storeProducts]
   );
+  const unavailableBagItems = useMemo(
+    () => bag.filter((item) => !publishedProducts.some((product) => product.id === item.productId)),
+    [bag, publishedProducts]
+  );
   const recs = useMemo(
     () =>
       storeProducts
@@ -72,6 +76,20 @@ export function BagPage() {
       <div className="mt-12 grid gap-14 lg:grid-cols-[1.5fr_1fr]">
         {/* Lines */}
         <div>
+          {unavailableBagItems.length > 0 && (
+            <div role="alert" className="mb-6 border border-amber-700/30 bg-amber-50/60 p-5">
+              <p className="text-[13px] font-medium text-espresso">Some saved bag items are no longer available.</p>
+              <p className="mt-1 text-[12px] font-light text-espresso/65">Remove these items before continuing to checkout.</p>
+              <ul className="mt-3 space-y-2">
+                {unavailableBagItems.map((item) => (
+                  <li key={item.key} className="flex items-center justify-between gap-4 text-[12px] text-espresso/75">
+                    <span>Unavailable product · Size {item.size}</span>
+                    <button type="button" onClick={() => removeFromBag(item.key)} className="shrink-0 underline underline-offset-4">Remove</button>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
           {bag.length === 0 && (
             <EmptyState
               title="Everything is saved for later"
@@ -230,7 +248,7 @@ export function BagPage() {
 
             <button
               onClick={() => navigate("/checkout")}
-              disabled={bag.length === 0}
+              disabled={bag.length === 0 || unavailableBagItems.length > 0}
               className="mt-6 w-full bg-espresso py-4 text-[11px] font-medium uppercase tracking-[0.24em] text-ivory transition-colors duration-500 hover:bg-bark disabled:opacity-40"
             >
               Proceed to checkout
