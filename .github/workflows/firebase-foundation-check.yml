@@ -65,6 +65,6 @@ jobs:
           distribution: temurin
           java-version: "21"
       - name: Test Firestore security rules
-        run: npx firebase emulators:exec --only firestore --project demo-mova-rules "npm run test:firestore-rules"
+        run: npm run test:firestore-rules
       - name: Build storefront
         run: npm run build
