@@ -8,6 +8,8 @@ import {
   PageHeader,
 } from "@/components/admin/ui";
 import { fileToDataUrl } from "@/components/admin/ImageManager";
+import { isFirebaseConfigured } from "@/lib/firebase";
+import { uploadProductImage } from "@/lib/services/mediaApi";
 import { SmartImage } from "@/components/ui/SmartImage";
 import { IconCheck, IconClose, IconEdit, IconPlus, IconTrash, IconUpload } from "@/components/ui/icons";
 import { cn } from "@/utils/cn";
@@ -52,12 +54,13 @@ export function CollectionsPage() {
     [collections, editingId]
   );
 
-  const submitNew = () => {
+  const submitNew = async () => {
     if (newCol.name.trim().length < 2) {
       pushToast("Give the collection a name", undefined, "neutral");
       return;
     }
-    addCollection({
+    try {
+    await addCollection({
       id: `c${Date.now()}`,
       slug: slugify(newCol.name),
       name: newCol.name.trim(),
@@ -71,6 +74,9 @@ export function CollectionsPage() {
     setNewCol({ name: "", season: "", tagline: "", description: "", image: PRESET_IMAGES[0].src, productIds: [] });
     setAdding(false);
     pushToast("Collection added", newCol.name, "neutral");
+    } catch (error) {
+      pushToast("Collection could not be saved", error instanceof Error ? error.message : "Try again.", "neutral");
+    }
   };
 
   const openEdit = (c: Collection) => {
@@ -78,9 +84,10 @@ export function CollectionsPage() {
     setEdit({ ...c, productIds: [...c.productIds] });
   };
 
-  const saveEdit = () => {
+  const saveEdit = async () => {
     if (!edit || !editingId) return;
-    updateCollection(editingId, {
+    try {
+    await updateCollection(editingId, {
       name: edit.name,
       season: edit.season,
       tagline: edit.tagline,
@@ -91,6 +98,9 @@ export function CollectionsPage() {
     pushToast("Collection updated", edit.name, "neutral");
     setEditingId(null);
     setEdit(null);
+    } catch (error) {
+      pushToast("Collection could not be updated", error instanceof Error ? error.message : "Try again.", "neutral");
+    }
   };
 
   const togglePiece = (pid: string) => {
@@ -103,24 +113,31 @@ export function CollectionsPage() {
     });
   };
 
-  const confirmDelete = () => {
+  const confirmDelete = async () => {
     if (!toDelete) return;
-    removeCollection(toDelete.id);
-    pushToast("Collection removed", toDelete.name, "neutral");
-    setToDelete(null);
+    try {
+      await removeCollection(toDelete.id);
+      pushToast("Collection removed", toDelete.name, "neutral");
+      setToDelete(null);
+    } catch (error) {
+      pushToast("Collection could not be removed", error instanceof Error ? error.message : "Try again.", "neutral");
+    }
   };
 
   const onUpload = async (files: FileList | null) => {
     if (!files || files.length === 0) return;
     setBusyImg(true);
     try {
-      const data = await fileToDataUrl(files[0]);
-      if (edit) setEdit({ ...edit, image: data });
-      else setNewCol((n) => ({ ...n, image: data }));
-    } catch {
-      pushToast("Couldn't read that image", undefined, "neutral");
+      const image = isFirebaseConfigured
+        ? await uploadProductImage(files[0], "collections")
+        : await fileToDataUrl(files[0]);
+      if (edit) setEdit({ ...edit, image });
+      else setNewCol((n) => ({ ...n, image }));
+    } catch (error) {
+      pushToast("Collection image upload failed", error instanceof Error ? error.message : "Try again.", "neutral");
+    } finally {
+      setBusyImg(false);
     }
-    setBusyImg(false);
   };
 
   return (

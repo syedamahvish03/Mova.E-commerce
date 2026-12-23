@@ -23,7 +23,7 @@ export function CategoriesPage() {
 
   const countFor = (id: string) => products.filter((p) => p.category === id).length;
 
-  const submitNew = () => {
+  const submitNew = async () => {
     const label = newCat.label.trim();
     if (label.length < 2) {
       setError("Give the category a proper name.");
@@ -34,7 +34,8 @@ export function CategoriesPage() {
       setError("A category with this name already exists.");
       return;
     }
-    addCategory({
+    try {
+    await addCategory({
       id: catId,
       label,
       women: newCat.women,
@@ -45,6 +46,9 @@ export function CategoriesPage() {
     setAdding(false);
     setError("");
     pushToast("Category added", label, "neutral");
+    } catch (error) {
+      pushToast("Category could not be saved", error instanceof Error ? error.message : "Try again.", "neutral");
+    }
   };
 
   const openEdit = (c: AdminCategory) => {
@@ -52,25 +56,33 @@ export function CategoriesPage() {
     setEdit({ ...c });
   };
 
-  const saveEdit = () => {
+  const saveEdit = async () => {
     if (!edit || !editingId) return;
     if (!edit.label.trim()) return;
-    updateCategory(editingId, edit);
-    pushToast("Category updated", edit.label, "neutral");
-    setEditingId(null);
-    setEdit(null);
+    try {
+      await updateCategory(editingId, edit);
+      pushToast("Category updated", edit.label, "neutral");
+      setEditingId(null);
+      setEdit(null);
+    } catch (error) {
+      pushToast("Category could not be updated", error instanceof Error ? error.message : "Try again.", "neutral");
+    }
   };
 
-  const confirmDelete = () => {
+  const confirmDelete = async () => {
     if (!toDelete) return;
     if (countFor(toDelete.id) > 0) {
       pushToast("This category still holds pieces", "Reassign them before removing", "neutral");
       setToDelete(null);
       return;
     }
-    removeCategory(toDelete.id);
-    pushToast("Category removed", toDelete.label, "neutral");
-    setToDelete(null);
+    try {
+      await removeCategory(toDelete.id);
+      pushToast("Category removed", toDelete.label, "neutral");
+      setToDelete(null);
+    } catch (error) {
+      pushToast("Category could not be removed", error instanceof Error ? error.message : "Try again.", "neutral");
+    }
   };
 
   return (

@@ -213,14 +213,14 @@ interface CatalogState {
   removeProduct: (id: string) => Promise<void>;
   duplicateProduct: (id: string) => Promise<string>;
   setProductStatus: (id: string, status: PublishStatus) => Promise<void>;
-  addCategory: (c: AdminCategory) => void;
-  updateCategory: (id: string, patch: Partial<AdminCategory>) => void;
-  removeCategory: (id: string) => void;
-  addCollection: (c: Collection) => void;
-  updateCollection: (id: string, patch: Partial<Collection>) => void;
-  removeCollection: (id: string) => void;
+  addCategory: (c: AdminCategory) => Promise<void>;
+  updateCategory: (id: string, patch: Partial<AdminCategory>) => Promise<void>;
+  removeCategory: (id: string) => Promise<void>;
+  addCollection: (c: Collection) => Promise<void>;
+  updateCollection: (id: string, patch: Partial<Collection>) => Promise<void>;
+  removeCollection: (id: string) => Promise<void>;
   updateOrderStatus: (id: string, status: AdminOrderStatus) => Promise<void>;
-  updateSettings: (patch: Partial<AtelierSettings>) => void;
+  updateSettings: (patch: Partial<AtelierSettings>) => Promise<void>;
   resetDemoData: () => void;
 }
 
@@ -344,45 +344,45 @@ export const useCatalogStore = create<CatalogState>()((set, get) => ({
 
   /* ——— categories ——— */
 
-  addCategory: (c) => {
+  addCategory: async (c) => {
+    if (isFirebaseConfigured) await saveAdminCategory(c);
     set((s) => ({ categories: [...s.categories, c] }));
-    if (isFirebaseConfigured) void saveAdminCategory(c).catch((error) => console.error("[MOVA] Category save failed", error));
   },
 
-  updateCategory: (id, patch) => {
+  updateCategory: async (id, patch) => {
     const current = get().categories.find((c) => c.id === id);
-    if (!current) return;
+    if (!current) throw new Error("This category is no longer available.");
     const category = { ...current, ...patch };
+    if (isFirebaseConfigured) await saveAdminCategory(category);
     set((s) => ({ categories: s.categories.map((c) => c.id === id ? category : c) }));
-    if (isFirebaseConfigured) void saveAdminCategory(category).catch((error) => console.error("[MOVA] Category update failed", error));
   },
 
-  removeCategory: (id) => {
+  removeCategory: async (id) => {
+    if (isFirebaseConfigured) await deleteAdminCategory(id);
     set((s) => ({ categories: s.categories.filter((c) => c.id !== id) }));
-    if (isFirebaseConfigured) void deleteAdminCategory(id).catch((error) => console.error("[MOVA] Category deletion failed", error));
   },
 
   /* ——— collections ——— */
 
-  addCollection: (c) => {
+  addCollection: async (c) => {
+    if (isFirebaseConfigured) await saveAdminCollection(c);
     set((s) => ({ collections: [...s.collections, c] }));
-    if (isFirebaseConfigured) void saveAdminCollection(c).catch((error) => console.error("[MOVA] Collection save failed", error));
   },
 
-  updateCollection: (id, patch) => {
+  updateCollection: async (id, patch) => {
     const current = get().collections.find((c) => c.id === id);
-    if (!current) return;
+    if (!current) throw new Error("This collection is no longer available.");
     const item = { ...current, ...patch };
+    if (isFirebaseConfigured) await saveAdminCollection(item);
     set((s) => ({ collections: s.collections.map((c) => c.id === id ? item : c) }));
-    if (isFirebaseConfigured) void saveAdminCollection(item).catch((error) => console.error("[MOVA] Collection update failed", error));
   },
 
-  removeCollection: (id) => {
+  removeCollection: async (id) => {
+    if (isFirebaseConfigured) await deleteAdminCollection(id);
     set((s) => ({
       collections: s.collections.filter((c) => c.id !== id),
       removedIds: [...s.removedIds, id],
     }));
-    if (isFirebaseConfigured) void deleteAdminCollection(id).catch((error) => console.error("[MOVA] Collection deletion failed", error));
   },
 
   /* ——— orders & settings ——— */
@@ -404,10 +404,10 @@ export const useCatalogStore = create<CatalogState>()((set, get) => ({
     set((state) => ({ orders: state.orders.map((order) => (order.id === id ? { ...order, status } : order)) }));
   },
 
-  updateSettings: (patch) => {
+  updateSettings: async (patch) => {
     const settings = { ...get().settings, ...patch };
+    if (isFirebaseConfigured) await saveAdminSettings(settings);
     set({ settings });
-    if (isFirebaseConfigured) void saveAdminSettings(settings).catch((error) => console.error("[MOVA] Settings save failed", error));
   },
 
   resetDemoData: () => {

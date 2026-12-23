@@ -317,19 +317,18 @@ export function ProductForm() {
       const added = collections
         .filter((c) => !c.productIds.includes(editing.id) && form.collectionIds.includes(c.id))
         .map((c) => ({ id: c.id, productIds: [...c.productIds, editing.id] }));
-      [...removed, ...added].forEach(({ id: cid, productIds }) =>
+      await Promise.all([...removed, ...added].map(({ id: cid, productIds }) =>
         useCatalogStore.getState().updateCollection(cid, { productIds })
-      );
+      ));
       pushToast("Piece updated", product.name);
     } else {
       await addProduct(product, extra);
-      form.collectionIds.forEach((cid) => {
+      await Promise.all(form.collectionIds.map((cid) => {
         const c = collections.find((x) => x.id === cid);
-        if (c)
-          useCatalogStore
-            .getState()
-            .updateCollection(cid, { productIds: [...c.productIds, product.id] });
-      });
+        return c
+          ? useCatalogStore.getState().updateCollection(cid, { productIds: [...c.productIds, product.id] })
+          : Promise.resolve();
+      }));
       pushToast(
         status === "published" || status === "out-of-stock"
           ? "Piece added to the catalogue"
@@ -544,6 +543,7 @@ export function ProductForm() {
             {form.sizes.length > 0 && (
               <>
                 <p className="label-caps mt-7 text-espresso/50">Pairs per size</p>
+                {errors.inventory && <p role="alert" className="mt-2 text-[11.5px] text-[#8a4030]">{errors.inventory}</p>}
                 <div className="mt-3 grid grid-cols-4 gap-2 sm:grid-cols-6">
                   {form.sizes.map((s) => (
                     <label key={s} className="border border-line bg-parchment p-2 text-center">
@@ -557,7 +557,7 @@ export function ProductForm() {
                         onChange={(e) =>
                           setForm((f) => ({
                             ...f,
-                            inventory: { ...f.inventory, [s]: e.target.value.replace(/\D/g, "") },
+                            inventory: { ...f.inventory, [s]: e.target.value },
                           }))
                         }
                         aria-label={`Stock for size ${s}`}

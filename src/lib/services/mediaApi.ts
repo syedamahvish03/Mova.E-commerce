@@ -9,7 +9,7 @@ interface ImageKitUploadAuth {
   publicKey: string;
 }
 
-export async function uploadProductImage(file: File): Promise<string> {
+export async function uploadProductImage(file: File, folder: "products" | "collections" = "products"): Promise<string> {
   if (!API_BASE) throw new Error("The secure media API has not been configured.");
   if (!["image/jpeg", "image/png", "image/webp", "image/avif", "image/gif"].includes(file.type)) {
     throw new Error("Use a JPEG, PNG, WebP, AVIF or GIF image.");
@@ -36,7 +36,7 @@ export async function uploadProductImage(file: File): Promise<string> {
   body.append("signature", auth.signature);
   body.append("publicKey", auth.publicKey);
   body.append("useUniqueFileName", "true");
-  body.append("folder", "/products");
+  body.append("folder", `/${folder}`);
 
   const response = await fetch("https://upload.imagekit.io/api/v1/files/upload", {
     method: "POST",

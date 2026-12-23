@@ -30,15 +30,23 @@ export function SettingsPage() {
   });
   const [confirmReset, setConfirmReset] = useState(false);
 
-  const save = () => {
-    const over = parseInt(form.freeShippingOver, 10) || 0;
-    const low = parseInt(form.autoLowStockAt, 10) || 1;
-    updateSettings({
-      freeShippingOver: over,
-      autoLowStockAt: low,
-      atelierEmail: form.atelierEmail.trim() || settings.atelierEmail,
-    });
-    pushToast("House settings saved", undefined, "neutral");
+  const save = async () => {
+    const over = Number(form.freeShippingOver);
+    const low = Number(form.autoLowStockAt);
+    if (!Number.isFinite(over) || over < 0 || !Number.isInteger(low) || low < 1) {
+      pushToast("Check the house settings", "Delivery threshold must be zero or more; low-stock threshold must be a positive whole number.", "neutral");
+      return;
+    }
+    try {
+      await updateSettings({
+        freeShippingOver: over,
+        autoLowStockAt: low,
+        atelierEmail: form.atelierEmail.trim() || settings.atelierEmail,
+      });
+      pushToast("House settings saved", undefined, "neutral");
+    } catch (error) {
+      pushToast("House settings could not be saved", error instanceof Error ? error.message : "Try again.", "neutral");
+    }
   };
 
   const doReset = () => {
