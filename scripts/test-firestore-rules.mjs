@@ -57,6 +57,7 @@ try {
   await assertFails(getDoc(doc(otherCustomerDb, "users", "customer-1", "recentlyViewed", "product-3")));
   await assertFails(getDoc(doc(otherCustomerDb, "users", "customer-1", "addresses", "address-1")));
   await assertSucceeds(setDoc(doc(customerDb, "users", "customer-1"), { firstName: "Customer" }, { merge: true }));
+  await assertSucceeds(setDoc(doc(customerDb, "users", "customer-1"), { email: "customer@example.com" }, { merge: true }));
   await assertFails(setDoc(doc(customerDb, "users", "customer-1"), { uid: "customer-2" }, { merge: true }));
   await assertFails(setDoc(doc(customerDb, "users", "customer-1"), { email: "spoofed@example.com" }, { merge: true }));
   await assertSucceeds(getDoc(doc(customerDb, "users", "customer-1", "orders", "order-1")));
