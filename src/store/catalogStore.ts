@@ -23,6 +23,7 @@ import {
   saveAdminProduct,
   saveAdminSettings,
   updateAdminOrderStatusViaApi,
+  updateAdminOrderPaymentViaApi,
 } from "@/lib/services/firebaseAdminCatalog";
 
 /* ————————————————————————————————————————————————
@@ -220,6 +221,7 @@ interface CatalogState {
   updateCollection: (id: string, patch: Partial<Collection>) => Promise<void>;
   removeCollection: (id: string) => Promise<void>;
   updateOrderStatus: (id: string, status: AdminOrderStatus) => Promise<void>;
+  updateOrderPayment: (id: string) => Promise<void>;
   updateSettings: (patch: Partial<AtelierSettings>) => Promise<void>;
   resetDemoData: () => void;
 }
@@ -404,6 +406,15 @@ export const useCatalogStore = create<CatalogState>()((set, get) => ({
       return;
     }
     set((state) => ({ orders: state.orders.map((order) => (order.id === id ? { ...order, status } : order)) }));
+  },
+
+  updateOrderPayment: async (id) => {
+    if (!isFirebaseConfigured) throw new Error("Cash collection can only be recorded through the secure commerce API.");
+    const result = await updateAdminOrderPaymentViaApi(id);
+    if (result.paymentStatus !== "paid") throw new Error("The server did not confirm cash collection.");
+    set((state) => ({
+      orders: state.orders.map((order) => order.id === id ? { ...order, payment: "paid" } : order),
+    }));
   },
 
   updateSettings: async (patch) => {

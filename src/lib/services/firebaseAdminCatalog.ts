@@ -177,3 +177,18 @@ export async function updateAdminOrderStatusViaApi(orderId: string, status: Admi
   if (!response.ok) throw new Error(result.error ?? "The order status could not be updated.");
   return result;
 }
+
+export async function updateAdminOrderPaymentViaApi(orderId: string): Promise<{ paymentStatus: string }> {
+  await assertBrandAdmin();
+  const apiBase = import.meta.env.VITE_COMMERCE_API_URL?.trim();
+  const identity = firebaseAuth?.currentUser;
+  if (!apiBase || !identity) throw new Error("The trusted commerce API is not configured for this deployment.");
+  const token = await identity.getIdToken();
+  const response = await fetch(
+    `${apiBase.replace(/\/$/, "")}/api/admin/orders/${encodeURIComponent(orderId)}/payment/collected`,
+    { method: "PATCH", headers: { Authorization: `Bearer ${token}`, Accept: "application/json" } }
+  );
+  const result = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(result.error ?? "Cash collection could not be recorded.");
+  return result as { paymentStatus: string };
+}

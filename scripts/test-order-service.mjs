@@ -4,6 +4,7 @@ import {
   createCashOnDeliveryOrder,
   createCheckoutQuote,
   HttpError,
+  markCashOnDeliveryCollected,
   updateOrderStatus,
   readCommerceConfig,
 } from "../server/orderService.mjs";
@@ -162,7 +163,7 @@ test("COD order creation reserves stock and is idempotent", async () => {
   );
 });
 
-test("cancelling an unshipped order restores stock; delivered COD orders are marked paid", async () => {
+test("cancelling an unshipped order restores stock; delivered COD orders remain pending until cash is recorded", async () => {
   const db = new FakeFirestore({ "products/p01": product });
   const cancelled = await createCashOnDeliveryOrder({
     db,
@@ -191,10 +192,65 @@ test("cancelling an unshipped order restores stock; delivered COD orders are mar
   await updateOrderStatus({ db, orderId: delivered.id, status: "shipped" });
   await updateOrderStatus({ db, orderId: delivered.id, status: "out-for-delivery" });
   const completed = await updateOrderStatus({ db, orderId: delivered.id, status: "delivered" });
-  assert.equal(completed.paymentStatus, "paid");
+  assert.equal(completed.paymentStatus, "pending");
+  assert.equal(db.store.get(`users/customer-2/orders/${delivered.id}`).paymentStatus, "pending");
+
+  const collected = await markCashOnDeliveryCollected({
+    db,
+    orderId: delivered.id,
+    actorUid: "brand-admin-1",
+  });
+  assert.equal(collected.paymentStatus, "paid");
   assert.equal(db.store.get(`users/customer-2/orders/${delivered.id}`).paymentStatus, "paid");
+  assert.ok(collected.paymentCollectedAt);
+  const collectionAudit = [...db.store.entries()].find(([, value]) => value.type === "order.cash_collected");
+  assert.equal(collectionAudit?.[1].actorUid, "brand-admin-1");
+  assert.equal(collectionAudit?.[1].amount, delivered.total);
 });
 
+
+test("cash collection is idempotent and is rejected before delivery or for non-COD orders", async () => {
+  const db = new FakeFirestore({ "products/p01": product });
+  const order = await createCashOnDeliveryOrder({
+    db,
+    uid: "customer-cash-check",
+    email: "cash-check@example.test",
+    body: makeRequest(1),
+    idempotencyKey: "checkout-cash-check-001",
+  });
+
+  await assert.rejects(
+    markCashOnDeliveryCollected({ db, orderId: order.id, actorUid: "brand-admin-1" }),
+    (error) => error instanceof HttpError && error.status === 409,
+  );
+
+  await updateOrderStatus({ db, orderId: order.id, status: "processing" });
+  await updateOrderStatus({ db, orderId: order.id, status: "in-preparation" });
+  await updateOrderStatus({ db, orderId: order.id, status: "shipped" });
+  await updateOrderStatus({ db, orderId: order.id, status: "out-for-delivery" });
+  await updateOrderStatus({ db, orderId: order.id, status: "delivered" });
+
+  const first = await markCashOnDeliveryCollected({ db, orderId: order.id, actorUid: "brand-admin-1" });
+  const second = await markCashOnDeliveryCollected({ db, orderId: order.id, actorUid: "brand-admin-1" });
+  assert.equal(first.paymentStatus, "paid");
+  assert.equal(second.alreadyCollected, true);
+  assert.equal([...db.store.values()].filter((value) => value.type === "order.cash_collected").length, 1);
+
+  const nonCod = {
+    ...order,
+    id: "hosted-order",
+    uid: "customer-hosted",
+    status: "delivered",
+    paymentMethod: "hosted_checkout",
+    paymentStatus: "pending",
+  };
+  db.store.set("orders/hosted-order", nonCod);
+  db.store.set("users/customer-hosted/orders/hosted-order", nonCod);
+  await assert.rejects(
+    markCashOnDeliveryCollected({ db, orderId: "hosted-order", actorUid: "brand-admin-1" }),
+    (error) => error instanceof HttpError && error.status === 409,
+  );
+});
 
 test("made-to-order footwear can be ordered without stock reservation", async () => {
   const madeToOrderProduct = {

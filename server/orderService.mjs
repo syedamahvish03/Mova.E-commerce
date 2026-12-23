@@ -417,9 +417,6 @@ export async function updateOrderStatus({ db, orderId, status, actorUid = "syste
       status,
       statusHistory: [...(Array.isArray(order.statusHistory) ? order.statusHistory : []), statusEvent],
       updatedAt: now,
-      ...(status === "delivered" && order.paymentMethod === "cash_on_delivery"
-        ? { paymentStatus: "paid" }
-        : {}),
     };
     transaction.update(globalOrderRef, patch);
     transaction.update(userOrderRef, patch);
@@ -429,6 +426,48 @@ export async function updateOrderStatus({ db, orderId, status, actorUid = "syste
       customerUid: order.uid,
       ...statusEvent,
     });
+    return { ...order, ...patch, id: orderId };
+  });
+}
+
+
+/** Record cash collection only after a COD order has been marked delivered. */
+export async function markCashOnDeliveryCollected({ db, orderId, actorUid = "system" }) {
+  if (!/^[A-Za-z0-9_-]{1,100}$/.test(String(orderId ?? ""))) {
+    throw new HttpError(400, "Invalid order ID.");
+  }
+
+  const globalOrderRef = db.doc(`orders/${orderId}`);
+  return db.runTransaction(async (transaction) => {
+    const globalSnapshot = await transaction.get(globalOrderRef);
+    if (!globalSnapshot.exists) throw new HttpError(404, "Order not found.");
+    const order = globalSnapshot.data();
+    const userOrderRef = db.doc(`users/${order.uid}/orders/${orderId}`);
+    const userSnapshot = await transaction.get(userOrderRef);
+    if (!userSnapshot.exists) throw new HttpError(409, "Customer order record is missing.");
+    if (order.paymentMethod !== "cash_on_delivery") {
+      throw new HttpError(409, "Cash collection can only be recorded for cash-on-delivery orders.");
+    }
+    if (order.status !== "delivered") {
+      throw new HttpError(409, "Mark the order as delivered before recording cash collection.");
+    }
+    if (order.paymentStatus === "paid") return { ...order, id: orderId, alreadyCollected: true };
+
+    const now = new Date().toISOString();
+    const event = {
+      id: randomUUID(),
+      type: "order.cash_collected",
+      orderId,
+      customerUid: order.uid,
+      actorUid: String(actorUid),
+      amount: Number(order.total ?? 0),
+      currency: String(order.currency ?? "EUR"),
+      at: now,
+    };
+    const patch = { paymentStatus: "paid", paymentCollectedAt: now, updatedAt: now };
+    transaction.update(globalOrderRef, patch);
+    transaction.update(userOrderRef, patch);
+    transaction.create(db.doc(`auditEvents/${event.id}`), event);
     return { ...order, ...patch, id: orderId };
   });
 }

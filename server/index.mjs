@@ -9,6 +9,7 @@ import {
   createCashOnDeliveryOrder,
   createCheckoutQuote,
   HttpError,
+  markCashOnDeliveryCollected,
   readCommerceConfig,
   updateOrderStatus,
 } from "./orderService.mjs";
@@ -114,10 +115,13 @@ function requireBrandAdmin(req, res, next) {
 
 app.get("/health", async (_req, res) => {
   let commerceConfig = null;
+  let commerceConfigurationError = "";
   try {
     commerceConfig = readCommerceConfig();
-  } catch {
-    commerceConfig = null;
+  } catch (error) {
+    commerceConfigurationError = error instanceof Error
+      ? error.message
+      : "Commerce configuration is incomplete.";
   }
   try {
     await db.collection("products").limit(1).get();
@@ -125,6 +129,8 @@ app.get("/health", async (_req, res) => {
       ok: true,
       firestoreConnected: true,
       service: "mova-commerce-api",
+      commerceConfigured: commerceConfig !== null,
+      commerceConfigurationError,
       onlinePayments: false,
       cashOnDeliveryConfigured: commerceConfig?.codEnabled === true,
       currency: commerceConfig?.currency ?? null,
@@ -137,6 +143,8 @@ app.get("/health", async (_req, res) => {
       ok: false,
       firestoreConnected: false,
       service: "mova-commerce-api",
+      commerceConfigured: false,
+      commerceConfigurationError: "The API cannot connect to Firestore.",
       onlinePayments: false,
       cashOnDeliveryConfigured: false,
     });
@@ -214,6 +222,19 @@ app.patch("/api/admin/orders/:orderId/status", authenticate, requireBrandAdmin, 
       db,
       orderId: String(req.params.orderId),
       status: String(req.body?.status ?? ""),
+      actorUid: req.identity.uid,
+    });
+    return res.json(result);
+  } catch (error) {
+    return next(error);
+  }
+});
+
+app.patch("/api/admin/orders/:orderId/payment/collected", authenticate, requireBrandAdmin, async (req, res, next) => {
+  try {
+    const result = await markCashOnDeliveryCollected({
+      db,
+      orderId: String(req.params.orderId),
       actorUid: req.identity.uid,
     });
     return res.json(result);

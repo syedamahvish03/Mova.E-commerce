@@ -10,6 +10,7 @@ The API is a separate Node service so it can run on a free external host without
 - `POST /api/orders` — creates cash-on-delivery orders only when `COD_ENABLED=true`; stock is reserved transactionally and the Idempotency-Key prevents duplicate orders
 - `GET /api/admin/orders` — brand-admin order list
 - `PATCH /api/admin/orders/:orderId/status` — brand-admin fulfilment transitions; cancelling a pre-shipment order restores stock and each change is written to the protected audit log
+- `PATCH /api/admin/orders/:orderId/payment/collected` — brand-admin confirmation that cash was actually collected for a delivered COD order; updates customer and admin order records and writes an audit event
 - `POST /api/payments/session` — intentionally returns 503 until an online payment provider is selected and integrated
 
 ## Required server environment
@@ -26,7 +27,7 @@ The API is a separate Node service so it can run on a free external host without
 - `DELIVERY_ESTIMATES_JSON` — optional server-owned delivery text
 - `IMAGEKIT_PUBLIC_KEY` and `IMAGEKIT_PRIVATE_KEY` — optional server-only credentials for signed product image uploads
 
-The API currently accepts only cash on delivery. Online payment is not simulated and no card data is collected. Cash on delivery can become available after the API is hosted and the country, tax, shipping and cash-collection settings are verified. Online payments remain disabled until a hosted provider is selected and integrated.
+The API currently accepts only cash on delivery. Online payment is not simulated and no card data is collected. Cash on delivery can become available after the API is hosted and the country, tax, shipping and cash-collection settings are verified. A delivered COD order remains payment-pending until a brand administrator explicitly confirms that the courier collected the cash; delivery alone is not treated as proof of settlement. This confirmation is idempotent and audit-logged. Online payments remain disabled until a hosted provider is selected and integrated.
 
 ## Run locally
 

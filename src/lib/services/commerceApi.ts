@@ -8,6 +8,8 @@ export interface CommerceHealth {
   firestoreConnected: boolean;
   service: string;
   onlinePayments: false;
+  commerceConfigured: boolean;
+  commerceConfigurationError?: string;
   cashOnDeliveryConfigured: boolean;
   currency: string | null;
   allowedCountries: string[];

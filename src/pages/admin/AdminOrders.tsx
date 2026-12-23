@@ -119,10 +119,24 @@ function OrderList({ orders }: { orders: AdminOrder[] }) {
 function OrderDetail({ order }: { order: AdminOrder }) {
   const navigate = useNavigate();
   const updateOrderStatus = useCatalogStore((s) => s.updateOrderStatus);
+  const updateOrderPayment = useCatalogStore((s) => s.updateOrderPayment);
   const { pushToast } = useShop();
   const currentIdx = ADMIN_ORDER_STATUSES.indexOf(order.status);
 
   const [savingStatus, setSavingStatus] = useState(false);
+  const [savingPayment, setSavingPayment] = useState(false);
+  const recordCashCollection = async () => {
+    if (savingPayment) return;
+    setSavingPayment(true);
+    try {
+      await updateOrderPayment(order.id);
+      pushToast("Cash collection recorded", `${order.number} · payment settled`, "success");
+    } catch (error) {
+      pushToast("Cash collection was not recorded", error instanceof Error ? error.message : "Please try again.", "neutral");
+    } finally {
+      setSavingPayment(false);
+    }
+  };
   const setStatus = async (status: AdminOrderStatus) => {
     if (savingStatus || status === order.status) return;
     setSavingStatus(true);
@@ -261,8 +275,18 @@ function OrderDetail({ order }: { order: AdminOrder }) {
                 : "Awaiting settlement from the selected payment method.")}
               {order.payment === "refunded" && "Refunded in full to the original method."}
             </p>
+            {order.paymentMethod === "cash_on_delivery" && order.status === "delivered" && order.payment === "pending" && (
+              <button
+                type="button"
+                onClick={() => void recordCashCollection()}
+                disabled={savingPayment}
+                className="mt-5 border border-espresso bg-espresso px-5 py-3 text-[10px] font-medium uppercase tracking-[0.18em] text-ivory transition-colors hover:bg-bark disabled:opacity-50"
+              >
+                {savingPayment ? "Recording…" : "Confirm cash collected"}
+              </button>
+            )}
             <p className="mt-2 text-[11.5px] font-light text-espresso/50">
-              Payment provider integration connects in Phase 2.
+              Cash-on-delivery payment is marked settled only after an administrator confirms collection. Online payment provider integration remains disabled.
             </p>
           </div>
         </div>

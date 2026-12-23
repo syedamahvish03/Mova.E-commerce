@@ -1,10 +1,11 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useCatalogStore } from "@/store/catalogStore";
 import { useAdmin } from "@/store/AdminContext";
 import { useShop } from "@/store/ShopContext";
 import { AdminField, ConfirmDialog, PageHeader, SectionCard } from "@/components/admin/ui";
 import { IconSignOut } from "@/components/ui/icons";
+import { fetchCommerceHealth, type CommerceHealth } from "@/lib/services/commerceApi";
 
 /* ————— Atelier settings — house values & future integrations. ————— */
 
@@ -12,7 +13,6 @@ const INTEGRATIONS = [
   { name: "Firebase Authentication", note: "Customer and custom-claim staff sign-in", status: "Connected" },
   { name: "Cloud Firestore", note: "Live catalogue, customer data and security rules", status: "Connected" },
   { name: "ImageKit", note: "Optional hosted product photography; server credentials required for uploads", status: "Optional · Not configured" },
-  { name: "Online payments", note: "Hosted checkout and verified payment webhooks", status: "Not enabled" },
 ];
 
 export function SettingsPage() {
@@ -29,6 +29,20 @@ export function SettingsPage() {
     atelierEmail: settings.atelierEmail,
   });
   const [confirmReset, setConfirmReset] = useState(false);
+  const [commerceHealth, setCommerceHealth] = useState<CommerceHealth | null>(null);
+  const [commerceHealthError, setCommerceHealthError] = useState("");
+  const [commerceHealthLoading, setCommerceHealthLoading] = useState(true);
+
+  useEffect(() => {
+    let active = true;
+    fetchCommerceHealth()
+      .then((health) => { if (active) setCommerceHealth(health); })
+      .catch((error) => {
+        if (active) setCommerceHealthError(error instanceof Error ? error.message : "Commerce API unavailable.");
+      })
+      .finally(() => { if (active) setCommerceHealthLoading(false); });
+    return () => { active = false; };
+  }, []);
 
   const save = async () => {
     const over = Number(form.freeShippingOver);
@@ -108,9 +122,31 @@ export function SettingsPage() {
         </div>
 
         <div className="space-y-8">
-          <SectionCard title="Connected services" hint="Live service status for the current Firebase-backed build.">
+          <SectionCard title="Connected services" hint="Service and order readiness reported by the live commerce API.">
             <ul className="space-y-3">
-              {INTEGRATIONS.map((i) => (
+              {[
+                ...INTEGRATIONS,
+                {
+                  name: "Commerce API",
+                  note: "Trusted order, shipping and stock verification service",
+                  status: commerceHealthLoading ? "Checking" : commerceHealth?.ok ? "Connected" : commerceHealthError ? "Unavailable" : "Not configured",
+                },
+                {
+                  name: "Checkout configuration",
+                  note: commerceHealth?.commerceConfigurationError || "Currency, delivery countries, rates and tax configuration",
+                  status: commerceHealthLoading ? "Checking" : commerceHealth?.commerceConfigured ? "Ready" : "Incomplete",
+                },
+                {
+                  name: "Cash on delivery",
+                  note: "Payment remains pending until cash collection is confirmed after delivery",
+                  status: commerceHealthLoading ? "Checking" : commerceHealth?.cashOnDeliveryConfigured ? "Enabled" : "Disabled",
+                },
+                {
+                  name: "Online payments",
+                  note: "Hosted payment provider and verified webhook",
+                  status: "Not enabled",
+                },
+              ].map((i) => (
                 <li key={i.name} className="flex items-center justify-between gap-4 border border-line bg-parchment/50 px-4 py-3.5">
                   <div>
                     <p className="text-[13px] font-light text-espresso">{i.name}</p>
@@ -122,6 +158,12 @@ export function SettingsPage() {
                 </li>
               ))}
             </ul>
+            {commerceHealthError && <p role="alert" className="mt-4 text-[11.5px] leading-relaxed text-[#8a4030]">{commerceHealthError}</p>}
+            {!commerceHealth?.commerceConfigured && !commerceHealthLoading && (
+              <p className="mt-4 border border-line bg-parchment/60 p-4 text-[11.5px] leading-relaxed text-espresso/65">
+                Checkout stays safely disabled until the server-only commerce settings are completed. These values must be configured as private environment variables on the API host; they are deliberately not editable in the browser.
+              </p>
+            )}
           </SectionCard>
 
           <SectionCard title="Danger zone">
