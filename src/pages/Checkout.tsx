@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { AnimatePresence, motion } from "framer-motion";
-import { getProductById } from "@/lib/data/products";
+import { useCatalogStore } from "@/store/catalogStore";
 import { createCashOnDeliveryOrder, fetchCommerceHealth, requestCheckoutQuote, type CheckoutQuote, type CheckoutRequest, type CommerceHealth } from "@/lib/services/commerceApi";
 import { useShop } from "@/store/ShopContext";
 import { BRAND } from "@/lib/brand";
@@ -52,6 +52,8 @@ const EMPTY_FORM: FormState = {
 export function Checkout() {
   const { bag, bagSubtotal, profile, pushToast, placeOrder } = useShop();
   const { user } = useAuth();
+  const storeProducts = useCatalogStore((s) => s.products);
+  const publishedProducts = useMemo(() => storeProducts.filter((product) => product.status === "published"), [storeProducts]);
 
   const [step, setStep] = useState(0);
   const [form, setForm] = useState<FormState>({
@@ -85,9 +87,9 @@ export function Checkout() {
   const items = useMemo(
     () =>
       bag
-        .map((i) => ({ i, p: getProductById(i.productId)! }))
-        .filter((x) => x.p),
-    [bag]
+        .map((i) => ({ i, p: publishedProducts.find((product) => product.id === i.productId) }))
+        .filter((x): x is { i: (typeof bag)[number]; p: (typeof publishedProducts)[number] } => Boolean(x.p)),
+    [bag, publishedProducts]
   );
 
   const checkoutRequest = useMemo<CheckoutRequest>(() => ({
@@ -110,7 +112,8 @@ export function Checkout() {
     promoCode: promoOk ? promo.trim().toUpperCase() : "",
   }), [bag, form.firstName, form.lastName, form.street, form.city, form.postal, form.country, form.phone, shipping, promoOk, promo]);
 
-  const checkoutReady = commerceHealth?.cashOnDeliveryConfigured === true && Boolean(user?.uid);
+  const hasUnavailableItems = items.length !== bag.length;
+  const checkoutReady = commerceHealth?.cashOnDeliveryConfigured === true && Boolean(user?.uid) && !hasUnavailableItems;
 
   useEffect(() => {
     let active = true;
@@ -448,7 +451,9 @@ export function Checkout() {
                   {isPlacing ? "Placing order…" : checkoutReady ? "Place cash-on-delivery order" : "Secure checkout unavailable"}
                 </button>
                 <p className="mt-2 max-w-xs text-[11px] leading-5 text-espresso/50">
-                  {!user?.uid
+                  {hasUnavailableItems
+                    ? "One or more bag items are no longer published. Return to your bag and remove them before checkout."
+                    : !user?.uid
                     ? "Sign in to place an order."
                     : !commerceHealth?.cashOnDeliveryConfigured
                       ? "Orders remain disabled until the store's delivery configuration is verified."
@@ -463,6 +468,11 @@ export function Checkout() {
         <aside>
           <div className="sticky top-32 border border-line bg-parchment p-7">
             <h2 className="serif text-2xl font-medium text-espresso">Your order</h2>
+            {hasUnavailableItems && (
+              <p role="alert" className="mt-4 border border-amber-700/25 bg-amber-50/60 p-3 text-[12px] leading-relaxed text-espresso/75">
+                One or more items are no longer available in the published collection. Remove them from your bag before placing an order.
+              </p>
+            )}
             <ul className="mt-6 space-y-4">
               {items.map(({ i, p }) => {
                 const color = p.colors.find((c) => c.id === i.colorId);
