@@ -55,7 +55,7 @@ export function CuratorPanel() {
     setDraft("");
     setMessages((m) => [...m, { role: "user", text: value }]);
     setThinking(true);
-    let intent;
+    let intent: Awaited<ReturnType<typeof apiCuratorRespond>>;
     try {
       intent = await apiCuratorRespond(value);
     } catch (error) {
