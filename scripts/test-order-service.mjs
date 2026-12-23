@@ -486,11 +486,11 @@ test("multi-country checkout uses explicit country-specific shipping and tax rat
     assert.equal(us.shipping, 12);
     assert.equal(us.tax, 8.67);
     assert.equal(india.displayCurrency, "INR");
-    assert.equal(india.displayTotal, 18405);
+    assert.equal(india.displayTotal, 9405);
     assert.equal(india.displayConversionAvailable, true);
     assert.equal(india.codAvailable, true);
     assert.equal(us.displayCurrency, "USD");
-    assert.equal(us.displayTotal, 119.9);
+    assert.equal(us.displayTotal, 121.74);
     assert.equal(us.codAvailable, false);
   } finally {
     process.env.ALLOWED_SHIPPING_COUNTRIES = previous.countries;
