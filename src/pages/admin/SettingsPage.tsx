@@ -9,10 +9,10 @@ import { IconSignOut } from "@/components/ui/icons";
 /* ————— Atelier settings — house values & future integrations. ————— */
 
 const INTEGRATIONS = [
-  { name: "Supabase Authentication", note: "Admin roles & session security", status: "Planned · Phase 2" },
-  { name: "Supabase PostgreSQL", note: "Product, collection & order records", status: "Planned · Phase 2" },
-  { name: "Supabase Storage", note: "Product photography at full resolution", status: "Planned · Phase 2" },
-  { name: "Payment provider", note: "Settlement & refunds", status: "Planned · Phase 2" },
+  { name: "Firebase Authentication", note: "Customer and custom-claim staff sign-in", status: "Connected" },
+  { name: "Cloud Firestore", note: "Live catalogue, customer data and security rules", status: "Connected" },
+  { name: "ImageKit", note: "Optional hosted product photography; server credentials required for uploads", status: "Optional · Not configured" },
+  { name: "Online payments", note: "Hosted checkout and verified payment webhooks", status: "Not enabled" },
 ];
 
 export function SettingsPage() {
@@ -100,7 +100,7 @@ export function SettingsPage() {
         </div>
 
         <div className="space-y-8">
-          <SectionCard title="Phase 2 integrations" hint="Frontend structures are ready; services connect next.">
+          <SectionCard title="Connected services" hint="Live service status for the current Firebase-backed build.">
             <ul className="space-y-3">
               {INTEGRATIONS.map((i) => (
                 <li key={i.name} className="flex items-center justify-between gap-4 border border-line bg-parchment/50 px-4 py-3.5">

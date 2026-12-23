@@ -52,7 +52,16 @@ export async function loadAdminCatalogFromFirestore(): Promise<AdminCatalogSnaps
   ]);
 
   return {
-    products: products.docs.map((item) => withInventoryAvailability({ ...item.data(), id: item.id }) as AdminProduct),
+    products: products.docs.map((item) => {
+      const data = item.data();
+      const sizes = Array.isArray(data.sizes) ? data.sizes.map(String) : [];
+      const sourceInventory = data.inventory && typeof data.inventory === "object" ? data.inventory as Record<string, unknown> : {};
+      const inventory = Object.fromEntries(sizes.map((size) => {
+        const quantity = Number(sourceInventory[size] ?? 0);
+        return [size, Number.isSafeInteger(quantity) && quantity >= 0 ? quantity : 0];
+      }));
+      return withInventoryAvailability({ ...data, id: item.id, inventory }) as AdminProduct;
+    }),
     collections: collections.docs.map((item) => ({ ...item.data(), id: item.id }) as Collection),
     categories: categories.docs
       .filter((item) => item.data().isActive !== false)
@@ -67,9 +76,27 @@ export async function loadAdminCatalogFromFirestore(): Promise<AdminCatalogSnaps
 export async function saveAdminProduct(product: AdminProduct | Product & { status?: string }): Promise<void> {
   await assertBrandAdmin();
   rejectUnsupportedImages(product);
+  const adminProduct = product as Partial<AdminProduct>;
+  const sizes = Array.isArray(product.sizes) ? product.sizes.map(String) : [];
+  if (sizes.length === 0 || new Set(sizes).size !== sizes.length) {
+    throw new Error("A product must have at least one unique size before it can be saved.");
+  }
+  const inventory = adminProduct.inventory ?? {};
+  for (const size of sizes) {
+    const quantity = inventory[size];
+    if (!Number.isSafeInteger(quantity) || Number(quantity) < 0) {
+      throw new Error(`Inventory for size ${size} must be a whole number of zero or more.`);
+    }
+  }
+  const totalStock = sizes.reduce((total, size) => total + Number(inventory[size]), 0);
+  const status = "status" in product ? product.status ?? "draft" : "draft";
+  if (status === "published" && totalStock === 0 && product.madeToOrder !== true) {
+    throw new Error("Add stock to at least one size or mark this piece as made to order before publishing.");
+  }
   await setDoc(doc(firestore!, "products", product.id), {
     ...product,
-    status: "status" in product ? product.status ?? "draft" : "draft",
+    status,
+    inventory: Object.fromEntries(sizes.map((size) => [size, Number(inventory[size])])),
     updatedAt: serverTimestamp(),
   }, { merge: true });
 }
@@ -81,6 +108,7 @@ export async function deleteAdminProduct(id: string): Promise<void> {
 
 export async function saveAdminCollection(item: Collection): Promise<void> {
   await assertBrandAdmin();
+  rejectUnsupportedImages({ image: item.image });
   const status = "status" in item ? (item as Collection & { status?: string }).status ?? "published" : "published";
   await setDoc(doc(firestore!, "collections", item.id), {
     ...item,

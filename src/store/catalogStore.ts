@@ -208,11 +208,11 @@ interface CatalogState {
   settings: AtelierSettings;
   hydrateSeeds: (seeds: Product[]) => void;
   hydrateCollections: (seeds: Collection[]) => void;
-  addProduct: (p: Product, extra: Partial<AdminProduct>) => void;
-  updateProduct: (id: string, patch: Partial<AdminProduct>) => void;
-  removeProduct: (id: string) => void;
-  duplicateProduct: (id: string) => string;
-  setProductStatus: (id: string, status: PublishStatus) => void;
+  addProduct: (p: Product, extra: Partial<AdminProduct>) => Promise<void>;
+  updateProduct: (id: string, patch: Partial<AdminProduct>) => Promise<void>;
+  removeProduct: (id: string) => Promise<void>;
+  duplicateProduct: (id: string) => Promise<string>;
+  setProductStatus: (id: string, status: PublishStatus) => Promise<void>;
   addCategory: (c: AdminCategory) => void;
   updateCategory: (id: string, patch: Partial<AdminCategory>) => void;
   removeCategory: (id: string) => void;
@@ -287,29 +287,29 @@ export const useCatalogStore = create<CatalogState>()((set, get) => ({
 
   /* ——— products ——— */
 
-  addProduct: (p, extra) => {
+  addProduct: async (p, extra) => {
     const product = { ...p, ...extra, status: extra.status ?? "draft", lastUpdated: new Date().toISOString() } as AdminProduct;
+    if (isFirebaseConfigured) await saveAdminProduct(product);
     set((s) => ({ products: [product, ...s.products] }));
-    if (isFirebaseConfigured) void saveAdminProduct(product).catch((error) => console.error("[MOVA] Product save failed", error));
   },
 
-  updateProduct: (id, patch) => {
+  updateProduct: async (id, patch) => {
     const current = get().products.find((p) => p.id === id);
-    if (!current) return;
+    if (!current) throw new Error("This product is no longer in the catalogue.");
     const product = { ...current, ...patch, lastUpdated: new Date().toISOString() };
+    if (isFirebaseConfigured) await saveAdminProduct(product);
     set((s) => ({ products: s.products.map((p) => p.id === id ? product : p) }));
-    if (isFirebaseConfigured) void saveAdminProduct(product).catch((error) => console.error("[MOVA] Product update failed", error));
   },
 
-  removeProduct: (id) => {
+  removeProduct: async (id) => {
+    if (isFirebaseConfigured) await deleteAdminProduct(id);
     set((s) => ({
       products: s.products.filter((p) => p.id !== id),
       removedIds: [...s.removedIds, id],
     }));
-    if (isFirebaseConfigured) void deleteAdminProduct(id).catch((error) => console.error("[MOVA] Product deletion failed", error));
   },
 
-  duplicateProduct: (id) => {
+  duplicateProduct: async (id) => {
     const src = get().products.find((p) => p.id === id);
     if (!src) return "";
     const copyId = `p${Date.now()}`;
@@ -329,17 +329,17 @@ export const useCatalogStore = create<CatalogState>()((set, get) => ({
       isLimited: false,
       lastUpdated: new Date().toISOString(),
     };
+    if (isFirebaseConfigured) await saveAdminProduct(copy);
     set((s) => ({ products: [copy, ...s.products] }));
-    if (isFirebaseConfigured) void saveAdminProduct(copy).catch((error) => console.error("[MOVA] Product duplication failed", error));
     return copyId;
   },
 
-  setProductStatus: (id, status) => {
+  setProductStatus: async (id, status) => {
     const current = get().products.find((p) => p.id === id);
-    if (!current) return;
+    if (!current) throw new Error("This product is no longer in the catalogue.");
     const product = { ...current, status, lastUpdated: new Date().toISOString() };
+    if (isFirebaseConfigured) await saveAdminProduct(product);
     set((s) => ({ products: s.products.map((p) => p.id === id ? product : p) }));
-    if (isFirebaseConfigured) void saveAdminProduct(product).catch((error) => console.error("[MOVA] Product status update failed", error));
   },
 
   /* ——— categories ——— */

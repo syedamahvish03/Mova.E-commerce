@@ -9,8 +9,8 @@ import { cn } from "@/utils/cn";
 import atelierImg from "@/assets/atelier.jpg";
 
 /* ————————————————————————————————————————————————
-   MOVA Atelier · administration sign-in
-   Separate from the client login; mock auth for Phase 1.
+   MOVA Atelier · Firebase custom-claim administration sign-in.
+   Customer accounts cannot enter the private atelier.
    ———————————————————————————————————————————————— */
 
 export function AdminLogin() {
@@ -88,8 +88,8 @@ export function AdminLogin() {
               Enter the atelier.
             </h1>
             <p className="mt-4 text-[13.5px] font-light leading-[1.85] text-espresso/60">
-              Private access for the people who manage the catalogue. Client
-              accounts are separate and cannot enter here.
+              Private access for the people who manage the catalogue. Only an
+              account provisioned with the Firebase brand-admin permission can enter.
             </p>
 
             <form onSubmit={submit} noValidate className="mt-10 space-y-5">

@@ -88,26 +88,38 @@ export function ProductList() {
     return list;
   }, [products, q, statusTab, cat, gender, stockFilter, collection, sort, collections]);
 
-  const confirmDelete = () => {
+  const confirmDelete = async () => {
     if (!toDelete) return;
-    removeProduct(toDelete.id);
-    pushToast("Piece removed from the catalogue", toDelete.name, "neutral");
-    setToDelete(null);
+    try {
+      await removeProduct(toDelete.id);
+      pushToast("Piece removed from the catalogue", toDelete.name, "neutral");
+      setToDelete(null);
+    } catch (error) {
+      pushToast("Piece could not be removed", error instanceof Error ? error.message : "Try again.", "neutral");
+    }
   };
 
-  const onDuplicate = (p: AdminProduct) => {
-    const id = duplicateProduct(p.id);
-    if (id) pushToast("Copy created as a draft", p.name, "neutral");
+  const onDuplicate = async (p: AdminProduct) => {
+    try {
+      const id = await duplicateProduct(p.id);
+      if (id) pushToast("Copy created as a draft", p.name, "neutral");
+    } catch (error) {
+      pushToast("Copy could not be created", error instanceof Error ? error.message : "Try again.", "neutral");
+    }
   };
 
-  const onTogglePublish = (p: AdminProduct) => {
+  const onTogglePublish = async (p: AdminProduct) => {
     const next: PublishStatus = p.status === "published" ? "draft" : "published";
-    setProductStatus(p.id, next);
-    pushToast(
-      next === "published" ? "Published to the catalogue" : "Withdrawn from the catalogue",
-      p.name,
-      "neutral"
-    );
+    try {
+      await setProductStatus(p.id, next);
+      pushToast(
+        next === "published" ? "Published to the catalogue" : "Withdrawn from the catalogue",
+        p.name,
+        "neutral"
+      );
+    } catch (error) {
+      pushToast("Product status was not changed", error instanceof Error ? error.message : "Try again.", "neutral");
+    }
   };
 
   const counts = useMemo(

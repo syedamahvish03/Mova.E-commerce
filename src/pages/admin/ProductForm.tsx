@@ -94,7 +94,7 @@ const fromProduct = (p: AdminProduct): FormState => ({
   occasions: [...p.occasions],
   styles: [...p.style],
   sizes: [...p.sizes],
-  inventory: Object.fromEntries(p.sizes.map((s) => [s, String(p.inventory[s] ?? 2)])),
+  inventory: Object.fromEntries(p.sizes.map((s) => [s, String(p.inventory?.[s] ?? 0)])),
   sku: p.sku,
   fitNote: p.fitNote ?? "",
   detailsText: p.details.join("\n"),
@@ -130,6 +130,7 @@ export function ProductForm() {
   );
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [newMaterial, setNewMaterial] = useState("");
+  const [saving, setSaving] = useState(false);
 
   if (id && !editing) {
     return (
@@ -163,7 +164,7 @@ export function ProductForm() {
           ? {
               inventory: list.includes(value)
                 ? Object.fromEntries(Object.entries(f.inventory).filter(([s]) => s !== value))
-                : { ...f.inventory, [value]: "2" },
+                : { ...f.inventory, [value]: "0" },
             }
           : {}),
       };
@@ -203,12 +204,20 @@ export function ProductForm() {
     if (form.colors.filter((c) => c.name.trim()).length === 0)
       e.colors = "At least one colour is required.";
     if (form.sizes.length === 0) e.sizes = "Select at least one size.";
+    for (const size of form.sizes) {
+      const raw = form.inventory[size] ?? "0";
+      if (!/^\\d+$/.test(raw.trim()) || !Number.isSafeInteger(Number(raw)) || Number(raw) < 0) {
+        e.inventory = "Enter a whole number of zero or more for every size.";
+        break;
+      }
+    }
     if (form.images.length === 0) e.images = "Add at least one photograph.";
     if (form.materials.length === 0) e.materials = "Choose at least one material.";
     return e;
   };
 
-  const save = (statusOverride?: PublishStatus) => {
+  const save = async (statusOverride?: PublishStatus) => {
+    if (saving) return;
     const errs = validate();
     setErrors(errs);
     if (Object.keys(errs).length > 0) {
@@ -271,7 +280,9 @@ export function ProductForm() {
       description: form.description.trim(),
       details: form.detailsText.split("\n").map((s) => s.trim()).filter(Boolean),
       story: form.story.trim() || undefined,
-      images: form.images,
+      images: form.primary > 0
+        ? [form.images[form.primary], ...form.images.filter((_, index) => index !== form.primary)]
+        : form.images,
       occasions: form.occasions,
       style: form.styles,
       availability,
@@ -292,8 +303,10 @@ export function ProductForm() {
       bestseller: form.flags.bestseller || undefined,
     };
 
+    setSaving(true);
+    try {
     if (editing) {
-      updateProduct(editing.id, { ...product, ...extra });
+      await updateProduct(editing.id, { ...product, ...extra });
       /* keep the piece in its collections */
       const removed = collections
         .filter((c) => c.productIds.includes(editing.id) && !form.collectionIds.includes(c.id))
@@ -309,7 +322,7 @@ export function ProductForm() {
       );
       pushToast("Piece updated", product.name);
     } else {
-      addProduct(product, extra);
+      await addProduct(product, extra);
       form.collectionIds.forEach((cid) => {
         const c = collections.find((x) => x.id === cid);
         if (c)
@@ -326,6 +339,15 @@ export function ProductForm() {
     }
 
     navigate("/admin/products");
+    } catch (error) {
+      pushToast(
+        "Product could not be saved",
+        error instanceof Error ? error.message : "Check your connection and try again.",
+        "neutral"
+      );
+    } finally {
+      setSaving(false);
+    }
   };
 
   const totalPairs = form.sizes.reduce(
@@ -347,16 +369,18 @@ export function ProductForm() {
               {editing ? "Preview" : "Cancel"}
             </Link>
             <button
-              onClick={() => save("draft")}
-              className="border border-linedark px-6 py-4 text-[10.5px] uppercase tracking-[0.2em] text-espresso transition-colors hover:border-espresso"
+              onClick={() => void save("draft")}
+              disabled={saving}
+              className="border border-linedark px-6 py-4 text-[10.5px] uppercase tracking-[0.2em] text-espresso transition-colors hover:border-espresso disabled:opacity-50"
             >
-              Save as draft
+              {saving ? "Saving…" : "Save as draft"}
             </button>
             <button
-              onClick={() => save("published")}
-              className="bg-espresso px-7 py-4 text-[10.5px] font-medium uppercase tracking-[0.2em] text-ivory transition-colors hover:bg-bark"
+              onClick={() => void save("published")}
+              disabled={saving}
+              className="bg-espresso px-7 py-4 text-[10.5px] font-medium uppercase tracking-[0.2em] text-ivory transition-colors hover:bg-bark disabled:opacity-50"
             >
-              {editing && editing.status === "published" ? "Save & publish" : "Publish"}
+              {saving ? "Saving…" : editing && editing.status === "published" ? "Save & publish" : "Publish"}
             </button>
           </>
         }
