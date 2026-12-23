@@ -126,7 +126,8 @@ export function Checkout() {
   }), [bag, form.firstName, form.lastName, form.street, form.city, form.postal, form.country, form.phone, shipping, promoOk, promo]);
 
   const hasUnavailableItems = items.length !== bag.length;
-  const checkoutReady = cashOnDeliveryAvailable && Boolean(user?.uid) && !hasUnavailableItems;
+  const quoteReady = commerceHealth?.commerceConfigured === true && Boolean(user?.uid) && !hasUnavailableItems;
+  const checkoutReady = quoteReady && cashOnDeliveryAvailable;
 
   useEffect(() => {
     let active = true;
@@ -145,7 +146,7 @@ export function Checkout() {
   }, []);
 
   useEffect(() => {
-    if (step !== 3 || !checkoutReady) {
+    if (step !== 3 || !quoteReady) {
       setServerQuote(null);
       setQuoteError("");
       return;
@@ -157,7 +158,7 @@ export function Checkout() {
       .then((quote) => { if (active) setServerQuote(quote); })
       .catch((error) => { if (active) setQuoteError(error instanceof Error ? error.message : "The server could not verify this order."); });
     return () => { active = false; };
-  }, [step, checkoutReady, checkoutRequest]);
+  }, [step, quoteReady, checkoutRequest]);
 
   const displayedSubtotal = serverQuote?.subtotal ?? bagSubtotal;
   const displayedDiscount = serverQuote?.discount ?? (checkoutReady ? 0 : discount);
@@ -191,7 +192,7 @@ export function Checkout() {
 
   const applyPromo = async () => {
     if (!promo.trim()) return;
-    if (!checkoutReady) {
+    if (!quoteReady) {
       pushToast("Promotion validation is not available yet", "Codes are checked by the secure server when checkout is enabled.", "neutral");
       return;
     }
