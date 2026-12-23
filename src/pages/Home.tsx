@@ -32,7 +32,12 @@ export function Home() {
 
   useEffect(() => {
     let mounted = true;
-    apiForYou(profile).then((p) => mounted && setEdit(p));
+    apiForYou(profile)
+      .then((p) => { if (mounted) setEdit(p); })
+      .catch((error) => {
+        console.error("[MOVA] Personalised recommendations could not be loaded:", error);
+        if (mounted) setEdit([]);
+      });
     return () => {
       mounted = false;
     };
