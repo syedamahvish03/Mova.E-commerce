@@ -2,7 +2,7 @@ import { useMemo } from "react";
 import { Link, useParams } from "react-router-dom";
 import { motion } from "framer-motion";
 import type { OrderStatus } from "@/lib/types";
-import { getProductById } from "@/lib/data/products";
+import { useCatalogStore } from "@/store/catalogStore";
 import { useShop } from "@/store/ShopContext";
 import { BRAND } from "@/lib/brand";
 import { useAuth } from "@/store/AuthContext";
@@ -31,6 +31,8 @@ export function OrderTracking() {
   const { orderId } = useParams();
   const { orders, addToBag, setOverlay } = useShop();
   const { authenticated } = useAuth();
+  const storeProducts = useCatalogStore((s) => s.products);
+  const publishedProducts = storeProducts.filter((product) => product.status === "published");
   const order = orders.find((o) => o.id === orderId);
 
   const timeline = useMemo(() => {
@@ -81,7 +83,7 @@ export function OrderTracking() {
 
   const reorder = () => {
     order.items.forEach((it) => {
-      const p = getProductById(it.productId);
+      const p = publishedProducts.find((product) => product.id === it.productId);
       if (!p) return;
       const color = p.colors.find((c) => c.name === it.colorName) ?? p.colors[0];
       addToBag(p.id, color.id, it.size, it.qty);
