@@ -576,12 +576,20 @@ export function Checkout() {
               )}
               {displayedTax > 0 && <div className="flex justify-between"><span className="text-espresso/60">Tax</span><span className="text-espresso">{formatPrice(displayedTax)}</span></div>}
               <div className="flex items-baseline justify-between border-t border-linedark pt-4">
-                <span className="label-caps text-espresso/70">Total</span>
+                <span className="label-caps text-espresso/70">Total (EUR)</span>
                 <span className="serif text-3xl font-medium text-espresso">{serverQuote ? formatPrice(displayedTotal) : "Verified at checkout"}</span>
               </div>
+              {serverQuote?.displayCurrency && serverQuote.displayCurrency !== "EUR" && serverQuote.displayConversionAvailable && (
+                <div className="flex justify-between border-t border-linedark/60 pt-3 text-[12px]">
+                  <span className="text-espresso/55">Approx. local equivalent</span>
+                  <span className="text-espresso">
+                    {new Intl.NumberFormat("en", { style: "currency", currency: serverQuote.displayCurrency }).format(serverQuote.displayTotal ?? serverQuote.total)}
+                  </span>
+                </div>
+              )}
             </div>
             <p className="mt-3 text-[11px] font-light text-espresso/45">
-              Shipping rates, delivery windows, and taxes will be confirmed for your region when checkout is enabled.
+              Orders and payments remain in EUR. Any local-currency amount is an approximate reference conversion, not a payment quote.
             </p>
           </div>
         </aside>
