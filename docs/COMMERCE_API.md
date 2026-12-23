@@ -18,6 +18,7 @@ The API is a separate Node service so it can run on a free external host without
 - `FIREBASE_SERVICE_ACCOUNT_JSON` — service-account JSON stored as a server secret
 - `APP_ORIGINS` — comma-separated exact storefront origins; required in production
 - `STORE_CURRENCY=EUR` — the current catalogue prices are stored in EUR; the API refuses a different currency until a conversion strategy exists
+- `STORE_ORIGIN_COUNTRY=IN` — MOVA's dispatch origin, currently India; use a two-letter ISO country code
 - `STORE_BRAND_CODE=MOVA` — short order-reference prefix; update it alongside `VITE_BRAND_NAME` when the final brand is chosen
 - `ALLOWED_SHIPPING_COUNTRIES` — comma-separated uppercase country codes
 - `SHIPPING_RATES_JSON` — default standard/express rates in major currency units
@@ -47,5 +48,7 @@ The admin image manager supports signed direct uploads to ImageKit when its serv
 
 
 ## Multi-country checkout
+
+MOVA's proposed first destination list is India (IN), UAE (AE), Saudi Arabia (SA), United Kingdom (GB), United States (US), Germany (DE), France (FR), Italy (IT), Netherlands (NL), Canada (CA), Australia (AU), and Singapore (SG). This is a staged market shortlist, not a declaration that shipping is commercially enabled in every market. The dispatch origin is India (IN).
 
 The checkout validates the selected two-letter country code against `ALLOWED_SHIPPING_COUNTRIES`. When more than one country is enabled, the API requires a complete country-specific shipping-rate map and tax-rate map for every enabled country; it refuses to quote or accept orders if either map is incomplete. Shipping and tax are calculated server-side from the destination country, never from values submitted by the browser. The current catalogue and API currency remain EUR; international currency conversion is not enabled. Country eligibility, tax treatment, customs/import duties, shipping rates and delivery estimates must be verified before enabling each destination.
