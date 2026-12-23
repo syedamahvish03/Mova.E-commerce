@@ -24,7 +24,7 @@ export function CollectionsIndex() {
 
       <RevealStagger className="mt-16 grid gap-x-8 gap-y-16 sm:grid-cols-2 lg:grid-cols-3">
         {collections.map((c, i) => {
-          const count = c.productIds.length;
+          const count = c.productIds.filter((id) => publishedIds.includes(id)).length;
           return (
             <RevealItem key={c.id}>
               <Link
