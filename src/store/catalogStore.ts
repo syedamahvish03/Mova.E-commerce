@@ -323,6 +323,8 @@ export const useCatalogStore = create<CatalogState>()((set, get) => ({
       name: `${src.name} — Copy`,
       status: "draft",
       sku: `${src.sku}-${n}`,
+      inventory: Object.fromEntries(src.sizes.map((size) => [size, 0])),
+      availability: src.madeToOrder ? "made-to-order" : "out-of-stock",
       bestseller: false,
       isNew: false,
       isSignature: false,
