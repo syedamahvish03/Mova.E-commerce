@@ -57,9 +57,14 @@ export function ProductDetail() {
 
   useEffect(() => {
     let mounted = true;
-    apiBecauseYouViewed(recentlyViewed.slice(0, 3)).then((list) => {
-      if (mounted) setBecauseViewed(list);
-    });
+    apiBecauseYouViewed(recentlyViewed.slice(0, 3))
+      .then((list) => {
+        if (mounted) setBecauseViewed(list);
+      })
+      .catch((error) => {
+        console.error("[MOVA] Related recommendations could not be loaded:", error);
+        if (mounted) setBecauseViewed([]);
+      });
     return () => {
       mounted = false;
     };
