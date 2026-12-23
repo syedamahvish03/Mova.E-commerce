@@ -44,9 +44,9 @@ The project can be developed and tested with free-tier accounts and test-mode in
 
 ## Next implementation sequence
 
-1. Add per-product HSN/tax classification and inclusive-tax calculations, with fail-closed validation when metadata is missing.
-2. Add carrier adapter for Shiprocket live domestic/international rate quotes and tracking; keep manual fixed-rate fallback disabled unless verified.
-3. Add Razorpay hosted checkout, server verification, signed webhooks, idempotent payment state transitions and refunds.
+1. Product records now support per-SKU HSN, confirmed GST rate, India tax-inclusive retail price in INR, and measured packed parcel weight/dimensions. The admin save path validates complete tax and parcel groups. The India tax-inclusive checkout engine still needs to be implemented and reviewed before activation.
+2. Add Shiprocket adapter for live domestic/international rate quotes and tracking. It must use the measured parcel data and verified pickup pincode; no manual fixed-rate fallback is enabled.
+3. Add Razorpay hosted checkout, server verification, signed webhooks, idempotent payment state transitions and refunds. Payment integration is not implemented and remains disabled.
 4. Add shipment creation, label, tracking and India-only COD reconciliation.
 5. Add customer-visible shipping, delivery, returns/refunds, privacy and terms content.
 6. Activate India first after verified GST/courier/payment details; add each export destination only after compliance checks.
