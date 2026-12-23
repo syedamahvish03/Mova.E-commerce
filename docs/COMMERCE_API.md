@@ -20,8 +20,10 @@ The API is a separate Node service so it can run on a free external host without
 - `STORE_CURRENCY=EUR` — the current catalogue prices are stored in EUR; the API refuses a different currency until a conversion strategy exists
 - `STORE_BRAND_CODE=MOVA` — short order-reference prefix; update it alongside `VITE_BRAND_NAME` when the final brand is chosen
 - `ALLOWED_SHIPPING_COUNTRIES` — comma-separated uppercase country codes
-- `SHIPPING_RATES_JSON` — e.g. `{"standard":0,"express":20}`; values are major currency units, not client-supplied prices
-- `TAX_RATE_BPS` — explicitly configured tax rate in basis points (0 is allowed only when appropriate for the store's tax obligations)
+- `SHIPPING_RATES_JSON` — default standard/express rates in major currency units
+- `TAX_RATE_BPS` — default tax rate in basis points; 0 is allowed only when appropriate for the store's tax obligations
+- `COUNTRY_SHIPPING_RATES_JSON` — required for multiple enabled countries; maps each allowed country code to standard/express shipping rates
+- `COUNTRY_TAX_RATE_BPS_JSON` — required for multiple enabled countries; maps each allowed country code to its legally verified tax rate in basis points
 - `COD_ENABLED=false` — keep disabled until the store's delivery and cash-collection process is configured
 - `PROMO_CODES_JSON` — optional server-owned promotion configuration
 - `DELIVERY_ESTIMATES_JSON` — optional server-owned delivery text
@@ -42,3 +44,8 @@ The API will refuse to start without `FIREBASE_SERVICE_ACCOUNT_JSON`. Do not pas
 ## Optional free image hosting
 
 The admin image manager supports signed direct uploads to ImageKit when its server-side credentials are configured; hosted HTTPS URLs remain available as a fallback. ImageKit's current Forever Free tier lists 3 GB media storage and 20 GB monthly bandwidth. It has fixed limits, so uploads/delivery can stop when the quota is reached; do not add billing or upgrade automatically. See [ImageKit pricing](https://imagekit.io/plans/) and [official upload authentication](https://imagekit.io/docs/integration/javascript). The app keeps the private key on the commerce API only.
+
+
+## Multi-country checkout
+
+The checkout validates the selected two-letter country code against `ALLOWED_SHIPPING_COUNTRIES`. When more than one country is enabled, the API requires a complete country-specific shipping-rate map and tax-rate map for every enabled country; it refuses to quote or accept orders if either map is incomplete. Shipping and tax are calculated server-side from the destination country, never from values submitted by the browser. The current catalogue and API currency remain EUR; international currency conversion is not enabled. Country eligibility, tax treatment, customs/import duties, shipping rates and delivery estimates must be verified before enabling each destination.
