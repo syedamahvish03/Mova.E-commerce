@@ -32,21 +32,64 @@ export function readCommerceConfig({ requireCod = false } = {}) {
   if (currency !== "EUR") {
     throw new HttpError(503, "The current catalogue is priced in EUR. Configure a currency conversion strategy before accepting another currency.");
   }
+
   const allowedCountries = requiredEnv("ALLOWED_SHIPPING_COUNTRIES")
     .split(",")
     .map((value) => value.trim().toUpperCase())
     .filter(Boolean);
-  const shippingRates = parseJsonEnv("SHIPPING_RATES_JSON", null);
-  if (!shippingRates || !Number.isFinite(Number(shippingRates.standard)) || !Number.isFinite(Number(shippingRates.express))) {
-    throw new HttpError(503, "SHIPPING_RATES_JSON must define numeric standard and express rates.");
+  if (
+    allowedCountries.length === 0 ||
+    allowedCountries.some((country) => !/^[A-Z]{2}$/.test(country)) ||
+    new Set(allowedCountries).size !== allowedCountries.length
+  ) {
+    throw new HttpError(503, "ALLOWED_SHIPPING_COUNTRIES must contain unique two-letter country codes.");
   }
+
+  const rawShippingRates = parseJsonEnv("SHIPPING_RATES_JSON", null);
+  if (!rawShippingRates || typeof rawShippingRates !== "object" || Array.isArray(rawShippingRates)) {
+    throw new HttpError(503, "SHIPPING_RATES_JSON must be an object with standard and express rates.");
+  }
+  const shippingRates = {
+    standard: Number(rawShippingRates.standard),
+    express: Number(rawShippingRates.express),
+  };
+  if (Object.values(shippingRates).some((rate) => !Number.isFinite(rate) || rate < 0)) {
+    throw new HttpError(503, "SHIPPING_RATES_JSON standard and express rates must be finite, non-negative amounts.");
+  }
+
   const taxRateBpsRaw = requiredEnv("TAX_RATE_BPS");
   const taxRateBps = Number(taxRateBpsRaw);
-  if (!Number.isInteger(taxRateBps) || taxRateBps < 0 || taxRateBps > 10000) {
+  if (!/^\\d+$/.test(taxRateBpsRaw) || !Number.isInteger(taxRateBps) || taxRateBps < 0 || taxRateBps > 10000) {
     throw new HttpError(503, "TAX_RATE_BPS must be an integer from 0 to 10000.");
   }
-  const codEnabled = process.env.COD_ENABLED === "true";
+
+  const codValue = process.env.COD_ENABLED;
+  if (codValue !== undefined && codValue !== "true" && codValue !== "false") {
+    throw new HttpError(503, "COD_ENABLED must be either true or false.");
+  }
+  const codEnabled = codValue === "true";
   if (requireCod && !codEnabled) throw new HttpError(503, "Cash on delivery is not enabled for this store.");
+
+  const promoCodes = parseJsonEnv("PROMO_CODES_JSON", {});
+  if (!promoCodes || typeof promoCodes !== "object" || Array.isArray(promoCodes)) {
+    throw new HttpError(503, "PROMO_CODES_JSON must be an object keyed by promotion code.");
+  }
+
+  const deliveryEstimates = parseJsonEnv("DELIVERY_ESTIMATES_JSON", {
+    standard: "Delivery estimate to be confirmed",
+    express: "Delivery estimate to be confirmed",
+  });
+  if (
+    !deliveryEstimates ||
+    typeof deliveryEstimates !== "object" ||
+    Array.isArray(deliveryEstimates) ||
+    ["standard", "express"].some((method) =>
+      typeof deliveryEstimates[method] !== "string" || !deliveryEstimates[method].trim()
+    )
+  ) {
+    throw new HttpError(503, "DELIVERY_ESTIMATES_JSON must provide non-empty standard and express descriptions.");
+  }
+
   return {
     currency,
     brandCode,
@@ -54,11 +97,8 @@ export function readCommerceConfig({ requireCod = false } = {}) {
     shippingRates,
     taxRateBps,
     codEnabled,
-    promoCodes: parseJsonEnv("PROMO_CODES_JSON", {}),
-    deliveryEstimates: parseJsonEnv("DELIVERY_ESTIMATES_JSON", {
-      standard: "Delivery estimate to be confirmed",
-      express: "Delivery estimate to be confirmed",
-    }),
+    promoCodes,
+    deliveryEstimates,
   };
 }
 
