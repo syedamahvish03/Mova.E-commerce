@@ -161,13 +161,15 @@ export function ShopProvider({ children }: { children: ReactNode }) {
   const toastId = useRef(0);
 
   const setAccountId = useCallback((uid: string | null) => {
+    if (accountIdRef.current === uid) return;
     accountIdRef.current = uid;
     setAccountIdState(uid);
-    if (!uid) {
-      setHydratedAccountId(null);
-      setSyncStatus("guest");
-      setSyncError("");
-    }
+    setHydratedAccountId(null);
+    const nextKey = uid ? `${STORAGE_KEY}:customer:${uid}` : GUEST_STORAGE_KEY;
+    setState(loadState(nextKey, uid !== null));
+    setStorageKey(nextKey);
+    setSyncStatus(uid ? "loading" : "guest");
+    setSyncError("");
   }, []);
 
   const retryCustomerSync = useCallback(() => {
