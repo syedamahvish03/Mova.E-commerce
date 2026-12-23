@@ -86,9 +86,15 @@ export function Checkout() {
 
   const items = useMemo(
     () =>
-      bag
-        .map((i) => ({ i, p: publishedProducts.find((product) => product.id === i.productId && product.sizes.includes(i.size) && product.colors.some((color) => color.id === i.colorId)) }))
-        .filter((x): x is { i: (typeof bag)[number]; p: (typeof publishedProducts)[number] } => Boolean(x.p)),
+      bag.flatMap((i) => {
+        const product = publishedProducts.find(
+          (candidate) =>
+            candidate.id === i.productId &&
+            candidate.sizes.includes(i.size) &&
+            candidate.colors.some((color) => color.id === i.colorId)
+        );
+        return product ? [{ i, p: product }] : [];
+      }),
     [bag, publishedProducts]
   );
 
