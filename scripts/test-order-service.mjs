@@ -10,6 +10,7 @@ import {
 } from "../server/orderService.mjs";
 
 process.env.STORE_CURRENCY = "EUR";
+process.env.STORE_ORIGIN_COUNTRY = "IN";
 process.env.ALLOWED_SHIPPING_COUNTRIES = "IN";
 process.env.SHIPPING_RATES_JSON = JSON.stringify({ standard: 5, express: 15 });
 process.env.TAX_RATE_BPS = "1000";
@@ -385,6 +386,7 @@ test("COD order creation requires a valid idempotency key", async () => {
 
 test("commerce configuration rejects malformed countries, rates and toggles", () => {
   const keys = [
+    "STORE_ORIGIN_COUNTRY",
     "ALLOWED_SHIPPING_COUNTRIES",
     "SHIPPING_RATES_JSON",
     "COD_ENABLED",
@@ -393,6 +395,13 @@ test("commerce configuration rejects malformed countries, rates and toggles", ()
   const previous = Object.fromEntries(keys.map((key) => [key, process.env[key]]));
 
   try {
+    process.env.STORE_ORIGIN_COUNTRY = "IND";
+    assert.throws(
+      () => readCommerceConfig(),
+      (error) => error instanceof HttpError && error.status === 503,
+    );
+
+    process.env.STORE_ORIGIN_COUNTRY = "IN";
     process.env.ALLOWED_SHIPPING_COUNTRIES = "IND";
     assert.throws(
       () => readCommerceConfig(),
@@ -491,6 +500,7 @@ test("multi-country configuration refuses missing country-specific tax or shippi
 
 test("commerce configuration normalizes valid shipping rates and preserves explicit COD state", () => {
   const config = readCommerceConfig();
+  assert.equal(config.originCountry, "IN");
   assert.deepEqual(config.allowedCountries, ["IN"]);
   assert.deepEqual(config.shippingRates, { standard: 5, express: 15 });
   assert.equal(config.codEnabled, true);
