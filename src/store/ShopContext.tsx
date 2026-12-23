@@ -145,6 +145,7 @@ export function ShopProvider({ children }: { children: ReactNode }) {
   const [syncRetryRevision, setSyncRetryRevision] = useState(0);
   const accountIdRef = useRef<string | null>(null);
   const accountInitialProfileRef = useRef<Partial<UserProfile>>({});
+  const syncGenerationRef = useRef(0);
   const cloudSyncQueue = useRef<Promise<void>>(Promise.resolve());
   const [state, setState] = useState<PersistedState>(() => loadState(GUEST_STORAGE_KEY, false));
   const catalogProducts = useCatalogStore((s) => s.products);
@@ -170,6 +171,7 @@ export function ShopProvider({ children }: { children: ReactNode }) {
       return;
     }
     accountIdRef.current = uid;
+    syncGenerationRef.current += 1;
     accountInitialProfileRef.current = uid ? (initialProfile ?? {}) : {};
     setAccountIdState(uid);
     setHydratedAccountId(null);
@@ -275,6 +277,7 @@ export function ShopProvider({ children }: { children: ReactNode }) {
     if (!accountId || hydratedAccountId !== accountId) return;
 
     const uid = accountId;
+    const generation = ++syncGenerationRef.current;
     const bagSnapshot = state.bag.map((item) => ({ id: item.key, ...item }));
     const wishlistSnapshot = state.wishlist.map((productId) => ({ id: productId, productId }));
     const savedForLaterSnapshot = state.savedForLater.map((productId) => ({ id: productId, productId }));
@@ -295,14 +298,14 @@ export function ShopProvider({ children }: { children: ReactNode }) {
           replaceCustomerRecords(uid, "addresses", addressSnapshot),
           saveCustomerProfile(uid, state.profile),
         ]);
-        if (accountIdRef.current === uid) {
+        if (accountIdRef.current === uid && syncGenerationRef.current === generation) {
           setSyncStatus("synced");
           setSyncError("");
         }
       });
 
       cloudSyncQueue.current = syncTask.catch(() => {
-        if (accountIdRef.current === uid) {
+        if (accountIdRef.current === uid && syncGenerationRef.current === generation) {
           setSyncStatus("error");
           setSyncError("Some changes could not be saved to your account. Check your connection and use Retry sync. Your account data has not been copied to this device.");
         }
