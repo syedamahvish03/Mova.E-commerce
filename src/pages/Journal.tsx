@@ -1,12 +1,52 @@
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
+import type { EditorialStory } from "@/lib/types";
 import { BRAND } from "@/lib/brand";
-import { EDITORIALS } from "@/lib/data/editorials";
+import { apiFetchStories } from "@/lib/services/api";
 import { SmartImage } from "@/components/ui/SmartImage";
 import { Reveal, RevealStagger, RevealItem } from "@/components/ui/Reveal";
 import { IconArrowUpRight } from "@/components/ui/icons";
 
 export function Journal() {
-  const [featured, ...rest] = EDITORIALS;
+  const [stories, setStories] = useState<EditorialStory[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    let active = true;
+    apiFetchStories()
+      .then((items) => { if (active) setStories(items); })
+      .catch((error) => {
+        console.error("[MOVA] Published journal stories could not be loaded:", error);
+        if (active) setStories([]);
+      })
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
+  }, []);
+
+  const [featured, ...rest] = stories;
+
+  if (loading) {
+    return (
+      <div className="mx-auto max-w-[1440px] px-5 pb-28 pt-28 md:px-10 md:pt-32">
+        <p className="label-luxe text-espresso/50">The {BRAND.name} Journal</p>
+        <p className="mt-12 text-sm font-light text-espresso/55" role="status">Opening the journal…</p>
+      </div>
+    );
+  }
+
+  if (!featured) {
+    return (
+      <div className="mx-auto max-w-[1440px] px-5 pb-28 pt-28 md:px-10 md:pt-32">
+        <p className="label-luxe text-espresso/50">The {BRAND.name} Journal</p>
+        <h1 className="serif mt-4 max-w-2xl text-4xl font-light leading-[1.1] text-espresso md:text-6xl">
+          A publication from the house — on craft, material, and the way we move.
+        </h1>
+        <p className="mt-10 border-t border-line pt-8 text-sm font-light text-espresso/55">
+          New stories are being prepared for the journal. Please return soon.
+        </p>
+      </div>
+    );
+  }
 
   return (
     <div className="mx-auto max-w-[1440px] px-5 pb-28 pt-28 md:px-10 md:pt-32">
