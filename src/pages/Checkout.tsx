@@ -75,12 +75,19 @@ export function Checkout() {
   const [placedOrder, setPlacedOrder] = useState<Order | null>(null);
   const idempotencyRef = useRef<{ fingerprint: string; key: string } | null>(null);
 
+  const destinationShipping = commerceHealth?.countryShippingRates?.[form.country] ?? commerceHealth?.shippingRates;
+  const destinationDelivery = commerceHealth?.countryDeliveryEstimates?.[form.country] ?? commerceHealth?.deliveryEstimates;
   const shippingMethods = SHIPPING_METHODS.map((method) => ({
     ...method,
-    price: commerceHealth?.shippingRates?.[method.id as "standard" | "express"] ?? method.price,
-    detail: commerceHealth?.deliveryEstimates?.[method.id as "standard" | "express"] ?? method.detail,
+    price: destinationShipping?.[method.id as "standard" | "express"] ?? method.price,
+    detail: destinationDelivery?.[method.id as "standard" | "express"] ?? method.detail,
   }));
   const ship = shippingMethods.find((s) => s.id === shipping)!;
+  const cashOnDeliveryAvailable = Boolean(
+    commerceHealth?.cashOnDeliveryConfigured &&
+    form.country &&
+    commerceHealth.codAllowedCountries?.includes(form.country)
+  );
   const discount = promoOk && promo.toUpperCase() === "MOVA10" ? Math.round(bagSubtotal * 0.1) : 0;
   const total = bagSubtotal + ship.price - discount;
 
@@ -119,7 +126,7 @@ export function Checkout() {
   }), [bag, form.firstName, form.lastName, form.street, form.city, form.postal, form.country, form.phone, shipping, promoOk, promo]);
 
   const hasUnavailableItems = items.length !== bag.length;
-  const checkoutReady = commerceHealth?.cashOnDeliveryConfigured === true && Boolean(user?.uid) && !hasUnavailableItems;
+  const checkoutReady = cashOnDeliveryAvailable && Boolean(user?.uid) && !hasUnavailableItems;
 
   useEffect(() => {
     let active = true;
@@ -407,7 +414,7 @@ export function Checkout() {
                             </span>
                           </span>
                           <span className="text-[13.5px] text-espresso">
-                            {commerceHealth?.cashOnDeliveryConfigured ? (s.price === 0 ? "Complimentary" : formatPrice(s.price)) : "To be confirmed"}
+                            {commerceHealth?.commerceConfigured ? (s.price === 0 ? "Complimentary" : formatPrice(s.price)) : "To be confirmed"}
                           </span>
                         </button>
                       ))}
@@ -422,16 +429,16 @@ export function Checkout() {
                   <div className="mt-7 border border-line bg-parchment px-6 py-7">
                     <p className="label-caps text-espresso/50">Secure payment options</p>
                     <p className="serif mt-3 text-2xl text-espresso">
-                      {commerceHealthLoading ? "Checking checkout availability." : commerceHealth?.cashOnDeliveryConfigured ? "Cash on delivery is available." : "Secure checkout is not configured yet."}
+                      {commerceHealthLoading ? "Checking checkout availability." : cashOnDeliveryAvailable ? "Cash on delivery is available for this destination." : "Cash on delivery is not enabled for this destination."}
                     </p>
                     <p className="mt-3 text-[13px] font-light leading-7 text-espresso/65">
-                      {commerceHealth?.cashOnDeliveryConfigured
+                      {cashOnDeliveryAvailable
                         ? `Your order will be verified by ${BRAND.name}'s server, stock will be reserved securely, and payment will be collected on delivery. Online payments will be enabled after a hosted provider is connected.`
-                        : `${BRAND.name} will not accept an order until the trusted server, delivery region, shipping rates and payment flow are configured. This page never collects card numbers, expiry dates or security codes.`}
+                        : `${BRAND.name} does not currently offer cash on delivery to this destination. This page never collects card numbers, expiry dates or security codes.`}
                     </p>
                     <div className="mt-6 grid gap-2 sm:grid-cols-3">
                       {PAYMENT_METHODS.map((method) => {
-                        const available = method.id === "cod" && commerceHealth?.cashOnDeliveryConfigured === true;
+                        const available = method.id === "cod" && cashOnDeliveryAvailable;
                         return (
                           <div key={method.id} className={cn("border px-3 py-3 text-center", available ? "border-espresso bg-ivory" : "border-linedark")}>
                             <p className="text-[12px] text-espresso">{method.label}</p>
@@ -455,7 +462,13 @@ export function Checkout() {
                     <ReviewRow label="Shipping" value={`${ship.label} — ${ship.detail}`} />
                     <ReviewRow label="Payment" value={checkoutReady ? "Cash on delivery" : "Secure checkout unavailable"} />
                     {promoOk && <ReviewRow label="Promotion" value={`${promo.toUpperCase()} · −${formatPrice(displayedDiscount)}`} />}
-                    {serverQuote && <ReviewRow label="Verified total" value={formatPrice(serverQuote.total)} />}
+                    {serverQuote && serverQuote.displayCurrency && serverQuote.displayCurrency !== "EUR" && serverQuote.displayConversionAvailable && (
+                      <ReviewRow
+                        label="Approx. local equivalent"
+                        value={`${new Intl.NumberFormat("en", { style: "currency", currency: serverQuote.displayCurrency }).format(serverQuote.displayTotal ?? serverQuote.total)} · reference rate ${serverQuote.displayRateDate ?? "unavailable"}`}
+                      />
+                    )}
+                    {serverQuote && <ReviewRow label="Order total (EUR)" value={formatPrice(serverQuote.total)} />}
                   </div>
                   {quoteError && <p role="alert" className="mt-5 text-[12px] leading-relaxed text-espresso/70">{quoteError}</p>}
                   {!serverQuote && checkoutReady && !quoteError && <p className="mt-5 text-[12px] text-espresso/50">Verifying prices, stock, shipping and tax with the secure server…</p>}
