@@ -48,6 +48,15 @@ try {
     quantity: 1,
   }));
   await assertFails(getDoc(doc(otherCustomerDb, "users", "customer-1", "cart", "item-1")));
+  await assertSucceeds(setDoc(doc(customerDb, "users", "customer-1", "wishlist", "product-1"), { productId: "product-1" }));
+  await assertSucceeds(setDoc(doc(customerDb, "users", "customer-1", "savedForLater", "product-2"), { productId: "product-2" }));
+  await assertSucceeds(setDoc(doc(customerDb, "users", "customer-1", "addresses", "address-1"), { city: "Hyderabad", country: "IN" }));
+  await assertFails(getDoc(doc(otherCustomerDb, "users", "customer-1", "wishlist", "product-1")));
+  await assertFails(getDoc(doc(otherCustomerDb, "users", "customer-1", "savedForLater", "product-2")));
+  await assertFails(getDoc(doc(otherCustomerDb, "users", "customer-1", "addresses", "address-1")));
+  await assertSucceeds(setDoc(doc(customerDb, "users", "customer-1"), { firstName: "Customer" }, { merge: true }));
+  await assertFails(setDoc(doc(customerDb, "users", "customer-1"), { uid: "customer-2" }, { merge: true }));
+  await assertFails(setDoc(doc(customerDb, "users", "customer-1"), { email: "spoofed@example.com" }, { merge: true }));
   await assertSucceeds(getDoc(doc(customerDb, "users", "customer-1", "orders", "order-1")));
   await assertFails(setDoc(doc(customerDb, "users", "customer-1", "orders", "fake-order"), {
     status: "confirmed",
