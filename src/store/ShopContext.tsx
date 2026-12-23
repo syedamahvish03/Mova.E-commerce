@@ -283,28 +283,33 @@ export function ShopProvider({ children }: { children: ReactNode }) {
     setSyncStatus("saving");
     setSyncError("");
 
-    const syncTask = cloudSyncQueue.current.catch(() => undefined).then(async () => {
-      if (accountIdRef.current !== uid) return;
-      await Promise.all([
-        replaceCustomerRecords(uid, "cart", bagSnapshot),
-        replaceCustomerRecords(uid, "wishlist", wishlistSnapshot),
-        replaceCustomerRecords(uid, "savedForLater", savedForLaterSnapshot),
-        replaceCustomerRecords(uid, "recentlyViewed", recentlyViewedSnapshot),
-        replaceCustomerRecords(uid, "addresses", addressSnapshot),
-        saveCustomerProfile(uid, state.profile),
-      ]);
-      if (accountIdRef.current === uid) {
-        setSyncStatus("synced");
-        setSyncError("");
-      }
-    });
+    // Coalesce rapid cart and browsing changes into one Firestore sync.
+    const timer = window.setTimeout(() => {
+      const syncTask = cloudSyncQueue.current.catch(() => undefined).then(async () => {
+        if (accountIdRef.current !== uid) return;
+        await Promise.all([
+          replaceCustomerRecords(uid, "cart", bagSnapshot),
+          replaceCustomerRecords(uid, "wishlist", wishlistSnapshot),
+          replaceCustomerRecords(uid, "savedForLater", savedForLaterSnapshot),
+          replaceCustomerRecords(uid, "recentlyViewed", recentlyViewedSnapshot),
+          replaceCustomerRecords(uid, "addresses", addressSnapshot),
+          saveCustomerProfile(uid, state.profile),
+        ]);
+        if (accountIdRef.current === uid) {
+          setSyncStatus("synced");
+          setSyncError("");
+        }
+      });
 
-    cloudSyncQueue.current = syncTask.catch(() => {
-      if (accountIdRef.current === uid) {
-        setSyncStatus("error");
-        setSyncError("Some changes could not be saved to your account. Check your connection and use Retry sync. Your account data has not been copied to this device.");
-      }
-    });
+      cloudSyncQueue.current = syncTask.catch(() => {
+        if (accountIdRef.current === uid) {
+          setSyncStatus("error");
+          setSyncError("Some changes could not be saved to your account. Check your connection and use Retry sync. Your account data has not been copied to this device.");
+        }
+      });
+    }, 250);
+
+    return () => window.clearTimeout(timer);
   }, [accountId, hydratedAccountId, syncRetryRevision, state.bag, state.wishlist, state.savedForLater, state.recentlyViewed, state.profile]);
   const setOverlay = useCallback((key: keyof Overlays, open: boolean) => {
     setOverlays((o) => ({ ...o, [key]: open }));
