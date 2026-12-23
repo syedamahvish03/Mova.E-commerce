@@ -8,7 +8,7 @@ import type {
   SearchResults,
   UserProfile,
 } from "../types";
-import { getLiveProducts, getProductById } from "../data/products";
+import { getLiveProducts } from "../data/products";
 import { getLiveCollections } from "../data/collections";
 import { useCatalogStore } from "../../store/catalogStore";
 import { EDITORIALS } from "../data/editorials";
