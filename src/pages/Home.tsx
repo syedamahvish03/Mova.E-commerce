@@ -3,11 +3,12 @@ import { Link } from "react-router-dom";
 import { BRAND } from "@/lib/brand";
 import { motion } from "framer-motion";
 import type { EditorialStory, Product } from "@/lib/types";
-import { PRODUCTS, getProductById } from "@/lib/data/products";
+import { PRODUCTS } from "@/lib/data/products";
 import { COLLECTIONS } from "@/lib/data/collections";
 import { CATEGORIES } from "@/lib/data/catalog";
 import { apiFetchStories, apiForYou } from "@/lib/services/api";
 import { useShop } from "@/store/ShopContext";
+import { useCatalogStore } from "@/store/catalogStore";
 import { ProductCard } from "@/components/ui/ProductCard";
 import { SmartImage } from "@/components/ui/SmartImage";
 import { SectionHeading } from "@/components/ui/states";
@@ -25,6 +26,9 @@ const EASE = [0.22, 0.61, 0.36, 1] as const;
 
 export function Home() {
   const { profile, setOverlay } = useShop();
+  const catalogProducts = useCatalogStore((s) => s.products.filter((p) => p.status === "published"));
+  const catalogCollections = useCatalogStore((s) => s.collections);
+  const catalogCategories = useCatalogStore((s) => s.categories);
   const [edit, setEdit] = useState<Product[] | null>(null);
   const [journalStories, setJournalStories] = useState<EditorialStory[]>([]);
 
@@ -49,12 +53,14 @@ export function Home() {
     };
   }, []);
 
-  const quietEdit = COLLECTIONS[0];
-  const featured = quietEdit.productIds.map((id) => getProductById(id)!).filter(Boolean);
-  const atelierOne = getProductById("p25");
+  const quietEdit = catalogCollections.find((c) => c.featured) ?? catalogCollections[0] ?? COLLECTIONS[0];
+  const featured = quietEdit.productIds
+    .map((id) => catalogProducts.find((product) => product.id === id))
+    .filter(Boolean) as Product[];
+  const atelierOne = catalogProducts.find((product) => product.id === "p25");
   const [story, ...otherStories] = journalStories;
-  const womenCats = CATEGORIES.filter((c) => c.women);
-  const menCats = CATEGORIES.filter((c) => c.men);
+  const womenCats = catalogCategories.filter((c) => c.women);
+  const menCats = catalogCategories.filter((c) => c.men);
 
   return (
     <div>
@@ -327,7 +333,7 @@ export function Home() {
               </div>
               <ul>
                 {col.cats.map((c) => {
-                  const count = PRODUCTS.filter(
+                  const count = catalogProducts.filter(
                     (p) => p.category === c.id && (p.gender === col.g.toLowerCase() || p.gender === "unisex")
                   ).length;
                   return (
@@ -443,7 +449,7 @@ export function Home() {
           </div>
         </Reveal>
         <div className="mt-12 grid grid-cols-2 gap-x-5 gap-y-10 lg:grid-cols-4">
-          {(edit ?? PRODUCTS.filter((p) => p.isSignature || p.isNew).slice(0, 4)).map((p, i) => (
+          {(edit ?? catalogProducts.filter((p) => p.isSignature || p.isNew).slice(0, 4)).map((p, i) => (
             <ProductCard key={p.id} product={p} className={i === 0 ? "col-span-2 lg:col-span-1" : ""} />
           ))}
         </div>
