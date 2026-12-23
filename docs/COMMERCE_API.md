@@ -6,35 +6,34 @@ The API is a separate Node service so it can run on a free external host without
 
 - `GET /health` — process health and payment readiness flags
 - `GET /api/admin/media/auth` — brand-admin-only, rate-limited, short-lived ImageKit upload signature (private key never leaves the server)
-- `POST /api/checkout/quote` — verifies published products, size variants, inventory, shipping region, server prices, promotions, shipping, and tax
-- `POST /api/orders` — creates cash-on-delivery orders only when `COD_ENABLED=true`; stock is reserved transactionally and the Idempotency-Key prevents duplicate orders
+- `POST /api/checkout/quote` — verifies published products, size variants, inventory, server prices, promotions, shipping, and tax
+- `POST /api/orders` — creates cash-on-delivery orders only when live orders and COD are explicitly enabled; stock is reserved transactionally and the Idempotency-Key prevents duplicate orders
 - `GET /api/admin/orders` — brand-admin order list
 - `PATCH /api/admin/orders/:orderId/status` — brand-admin fulfilment transitions; cancelling a pre-shipment order restores stock and each change is written to the protected audit log
 - `PATCH /api/admin/orders/:orderId/payment/collected` — brand-admin confirmation that cash was actually collected for a delivered COD order; updates customer and admin order records and writes an audit event
-- `POST /api/payments/session` — intentionally returns 503 until an online payment provider is selected and integrated
+- `POST /api/payments/session` — intentionally returns 503 until a hosted payment provider is selected, configured and integrated
 
 ## Required server environment
 
 - `FIREBASE_SERVICE_ACCOUNT_JSON` — service-account JSON stored as a server secret
 - `APP_ORIGINS` — comma-separated exact storefront origins; required in production
-- `STORE_CURRENCY=EUR` — catalogue prices, order records, shipping charges, tax amounts and COD settlement remain EUR
-- `STORE_ORIGIN_COUNTRY=IN` — MOVA's dispatch origin, currently India; use a two-letter ISO country code
-- `STORE_BRAND_CODE=MOVA` — short order-reference prefix; update it alongside `VITE_BRAND_NAME` when the final brand is chosen
-- `ALLOWED_SHIPPING_COUNTRIES` — comma-separated uppercase country codes
-- `SHIPPING_RATES_JSON` — default standard/express rates in major currency units
-- `TAX_RATE_BPS` — default tax rate in basis points; 0 is allowed only when appropriate for the store's tax obligations
-- `COUNTRY_SHIPPING_RATES_JSON` — required for multiple enabled countries; maps each allowed country code to standard/express shipping rates
-- `COUNTRY_TAX_RATE_BPS_JSON` — required for every enabled country; maps each country to its legally verified tax rate in basis points (1 basis point = 0.01%)
-- `COUNTRY_CURRENCY_MAP_JSON` — required for every enabled country; maps ISO country codes to ISO 4217 local display currencies
-- `COUNTRY_DELIVERY_ESTIMATES_JSON` — required for every enabled country; maps standard/express methods to verified delivery wording
-- `LIVE_ORDERS_ENABLED=false` — explicit launch kill switch; keep false until legal, tax, shipping, payment and fulfilment settings are verified
-- `COD_ENABLED=false` — keep disabled until the store's delivery and cash-collection process is configured
-- `COD_ALLOWED_COUNTRIES` — explicit subset of enabled destinations where courier cash collection, remittance, return handling and reconciliation are confirmed
+- `STORE_CURRENCY=EUR` — catalogue prices and order records remain EUR
+- `STORE_ORIGIN_COUNTRY=IN` — MOVA's dispatch origin, currently India
+- `ALLOWED_SHIPPING_COUNTRIES` — initial shortlist: IN, AE, GB, DE, FR, CA, AU; each country is only launchable after its tax, carrier and delivery rules are configured
+- `SHIPPING_RATES_JSON` — default standard/express rates in EUR; currently intentionally blank
+- `TAX_RATE_BPS` — default verified tax rate in basis points; currently intentionally blank
+- `COUNTRY_SHIPPING_RATES_JSON` — destination-specific standard/express rates; currently intentionally blank
+- `COUNTRY_TAX_RATE_BPS_JSON` — destination tax rates; currently intentionally blank and not to be guessed
+- `COUNTRY_CURRENCY_MAP_JSON` — local display currency mapping for the seven shortlisted countries
+- `COUNTRY_DELIVERY_ESTIMATES_JSON` — destination-specific verified delivery wording; currently intentionally blank
+- `LIVE_ORDERS_ENABLED=false` — independent server-side launch kill switch; keep false until all launch checks are satisfied
+- `COD_ENABLED=false` — COD is planned for India only, but must remain disabled until a courier confirms coverage, collection fees, remittance and returns
+- `COD_ALLOWED_COUNTRIES=IN` — reserves COD eligibility for India only; it does not enable COD while the master switch is false
 - `PROMO_CODES_JSON` — optional server-owned promotion configuration
 - `DELIVERY_ESTIMATES_JSON` — optional server-owned delivery text
 - `IMAGEKIT_PUBLIC_KEY` and `IMAGEKIT_PRIVATE_KEY` — optional server-only credentials for signed product image uploads
 
-The API accepts no real orders until `LIVE_ORDERS_ENABLED=true`; the server checks this independently of checkout UI state. Once enabled, the API currently accepts only cash on delivery. Online payment is not simulated and no card data is collected. Cash on delivery can become available after the API is hosted and the country, tax, shipping and cash-collection settings are verified. A delivered COD order remains payment-pending until a brand administrator explicitly confirms that the courier collected the cash; delivery alone is not treated as proof of settlement. This confirmation is idempotent and audit-logged. Online payments remain disabled until a hosted provider is selected and integrated.
+The API accepts no real orders until `LIVE_ORDERS_ENABLED=true`; the server checks this independently of checkout UI state. COD additionally requires `COD_ENABLED=true` and a destination in `COD_ALLOWED_COUNTRIES`. A delivered COD order remains payment-pending until an administrator explicitly confirms that cash was actually collected; delivery alone is not proof of settlement. Online payments are not simulated and no card data is collected.
 
 ## Run locally
 
@@ -45,20 +44,54 @@ npm run start:api
 
 The API will refuse to start without `FIREBASE_SERVICE_ACCOUNT_JSON`. Do not paste service-account JSON into chat or commit it.
 
-
 ## Optional free image hosting
 
-The admin image manager supports signed direct uploads to ImageKit when its server-side credentials are configured; hosted HTTPS URLs remain available as a fallback. ImageKit's current Forever Free tier lists 3 GB media storage and 20 GB monthly bandwidth. It has fixed limits, so uploads/delivery can stop when the quota is reached; do not add billing or upgrade automatically. See [ImageKit pricing](https://imagekit.io/plans/) and [official upload authentication](https://imagekit.io/docs/integration/javascript). The app keeps the private key on the commerce API only.
+The admin image manager supports signed direct uploads to ImageKit when its server-side credentials are configured; hosted HTTPS URLs remain available as a fallback. ImageKit's free tier has storage and bandwidth limits; uploads/delivery can stop when the quota is reached. Do not add billing or upgrade automatically. See [ImageKit pricing](https://imagekit.io/plans/) and [official upload authentication](https://imagekit.io/docs/integration/javascript). The app keeps the private key on the commerce API only.
 
+## International checkout and currency display
 
-## Multi-country checkout
+MOVA's initial destination shortlist is India (IN), UAE (AE), United Kingdom (GB), Germany (DE), France (FR), Canada (CA), and Australia (AU). Dispatch origin is India (IN). The shortlist is not a claim that all seven markets are legally or operationally ready.
 
-MOVA's proposed first destination list is India (IN), UAE (AE), Saudi Arabia (SA), United Kingdom (GB), United States (US), Germany (DE), France (FR), Italy (IT), Netherlands (NL), Canada (CA), Australia (AU), and Singapore (SG). This is a staged market shortlist, not a declaration that shipping is commercially enabled in every market. The dispatch origin is India (IN).
+For local price context, the quote endpoint requests a reference rate from Frankfurter's public API and returns an approximate local-currency equivalent with its reference date. Rates are cached in the API process for up to six hours. If the service is unavailable or does not support a currency, checkout safely falls back to EUR. The converted amount is informational only; orders remain in EUR and the final payment provider may use its own conversion and settlement rate.
 
-The checkout validates the selected two-letter country code against `ALLOWED_SHIPPING_COUNTRIES`. Every enabled destination must have a complete country-specific shipping-rate map, tax-rate map, display-currency mapping and standard/express delivery estimate; the API refuses to quote or accept orders if any are missing. Shipping and tax are calculated server-side from the destination country, never from values submitted by the browser. Rates and tax are expressed in EUR. The catalogue, order records and COD settlement remain EUR.
+## Shipping provider decision
 
-For local price context, the quote endpoint requests a current reference rate from Frankfurter's free public API (no API key) and returns an approximate local-currency equivalent with the reference date. Rates are cached in the API process for up to six hours. If the rate service is unavailable or does not support a currency, checkout safely falls back to EUR; it never blocks an order or fabricates a rate. The local amount is informational only and is not the amount charged or collected. The final order total remains EUR. Reference rates are not payment-provider rates and may differ from a bank or courier conversion.
+Recommended first provider to evaluate: **Shiprocket Lite** for domestic India shipping and its international shipping product for the export lanes. Its Lite subscription is advertised as free, with no sign-up fee or minimum term; shipping labels, courier freight, COD and applicable taxes are still paid per shipment. The free plan is not free delivery. Confirm the current rate card and international-lane eligibility in the merchant dashboard before activating it. See [Shiprocket plans](https://www.shiprocket.in/pricing/), [international shipping](https://www.shiprocket.in/features/international-shipping/), and [API documentation](https://apidocs.shiprocket.in/).
 
-COD is controlled separately from shipping eligibility. `COD_ENABLED=true` is insufficient by itself: the destination must also appear in `COD_ALLOWED_COUNTRIES`. The server checks this at order creation, and the checkout hides COD availability for other countries. Do not enable COD for a destination until the courier confirms collection coverage, remittance timing, failed-delivery/return costs and reconciliation procedures.
+Use **carrier-calculated rates** rather than invented fixed country prices. Shoe-box dimensional/volumetric weight, pickup pincode, destination postal code, carrier, service level and COD affect the actual charge. The app should request a live quote from the selected carrier/aggregator once the merchant account and parcel data are available. A fixed country rate is only a later fallback if MOVA has negotiated stable zone rates and can absorb any difference. Until live quotes are connected, shipping rates and delivery estimates remain unset and live orders stay disabled.
 
-Tax percentages and whether tax is legally due, included or additional must be confirmed for MOVA's India dispatch/export obligations and each destination before launch. The current calculation treats configured tax as an additional amount on the discounted merchandise plus shipping. It does not calculate customs duties, import VAT collected by couriers, brokerage or destination-specific exemptions. These must be confirmed and represented before activating each country.
+## Payments decision
+
+Recommended integration to evaluate first: **Razorpay Standard Payment Gateway**, using its hosted checkout and server-side payment verification/webhooks. It advertises no setup fee or annual maintenance fee, but successful transactions are charged: the published standard fee is 2% for many domestic methods and 3% for international cards, plus applicable GST and any FX/partner charges. Fees are not zero. Test mode can be used during development without processing real payments. International payment activation and business KYC are subject to Razorpay approval. See [Razorpay pricing](https://razorpay.com/pricing/) and [international payments](https://razorpay.com/international-payment-gateway-india/).
+
+Do not accept a browser success redirect as proof of payment. The server must verify the provider signature and webhook, then idempotently mark the order paid. Keep COD India-only and separate from online payment methods.
+
+## Tax, GST and export compliance
+
+Indian retail pricing should be **tax-inclusive** once MOVA's accountant confirms the applicable product rates and invoice treatment. The current API calculation is tax-exclusive, so do not activate it for real orders until tax-inclusive calculation and the correct per-product tax metadata are implemented and tested.
+
+Footwear classification depends on the product and applicable tariff entry. Government material published after the September 2025 GST Council changes states that footwear with sale value up to ₹2,500 per pair attracts 5% GST, while footwear above ₹2,500 remains at 18%. MOVA must classify each product by its correct HSN and applicable sale-value rule; do not set one blanket rate without checking every SKU and current notifications. See [Government GST Council/PIB footwear rate summary](https://gstcouncil.gov.in/sites/default/files/2025-09/press_release_press_information_bureau_0.pdf) and [CBIC rate schedules](https://cbic-gst.gov.in/hindi/gst-goods-services-rates.html).
+
+For exports without payment of IGST, a registered exporter must furnish a valid LUT before making the export. If no valid LUT is available, the accountant must confirm the tax-paid export route and refund process before launch. See [GST portal LUT guidance](https://tutorial.gst.gov.in/userguide/refund/Furnishing_of_Letter_of_Undertaking_for_Export_of_Goods_or_Services.htm).
+
+**Do not assume DAP means no seller-side tax registration.** DAP is the simpler initial delivery model to evaluate because the buyer pays import VAT, duties and carrier clearance charges at delivery. However, destination tax rules can still require MOVA to register and collect tax at checkout. For example, UK direct sales of consignments valued at £135 or less require the overseas seller to charge and account for UK VAT; Australia has GST rules for low-value imported goods. EU imports can attract import VAT and handling charges. Therefore keep UK, Germany, France and Australia inactive for real orders until a qualified tax adviser confirms seller registration/collection obligations and the correct DAP/DDP wording. See [UK HMRC overseas seller guidance](https://www.gov.uk/guidance/charging-vat-on-goods-sold-direct-to-customers-in-the-UK), [Australian Taxation Office guidance](https://www.ato.gov.au/businesses-and-organisations/international-tax-for-business/gst-for-non-resident-businesses/gst-on-low-value-imported-goods), and [European Commission import guidance](https://taxation-customs.ec.europa.eu/customs/customs-procedures-import-and-export_en).
+
+## Returns decision
+
+Recommended customer-facing policy:
+- MOVA pays return shipping and offers a replacement or refund when it sends the wrong item or the item arrives damaged/defective.
+- For change-of-mind, fit or size preference returns, the customer pays the actual, clearly disclosed return-shipping cost; avoid an extra restocking penalty.
+- Refund timing, condition requirements, sale-item treatment and any statutory exceptions must be written in the final policy and comply with applicable consumer law in each active country.
+- International returns must state who handles export/import paperwork and any non-refundable customs charges. Do not promise a free international return label until a carrier price is known.
+
+## Live launch gates
+
+Do not set `LIVE_ORDERS_ENABLED=true` until all of the following are complete:
+
+1. Product catalogue has a verified HSN code and applicable GST rate for every SKU; tax-inclusive price calculation and invoice output are tested.
+2. India GST treatment is confirmed by the accountant, including whether a valid LUT is filed for exports.
+3. Carrier account is approved; pickup address/pincode, packed shoe-box weight and dimensions, serviceable pincodes/countries, live rate quote, delivery estimate, COD collection and remittance are verified.
+4. Payment gateway merchant KYC and international acceptance are approved; hosted checkout, signature verification, webhooks, refunds and reconciliation are tested.
+5. Each international destination's seller-side tax obligations, DAP/DDP terms, customs declarations and return process are confirmed.
+6. Public shipping, cancellation, returns/refunds, privacy and terms pages accurately describe the actual operation.
+7. End-to-end test orders, failed payments, duplicate requests, cancellations, returns and stock reconciliation pass in a non-production environment.

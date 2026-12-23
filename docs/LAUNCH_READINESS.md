@@ -1,0 +1,48 @@
+# MOVA launch configuration decisions
+
+This document records the owner's current choices and the implementation defaults. It is not a substitute for tax, customs or legal advice.
+
+## Confirmed business choices
+
+- Business and dispatch origin: India (Telangana).
+- Initial market shortlist: India, UAE, UK, Germany, France, Canada and Australia.
+- Internal catalogue/order currency: EUR.
+- Local-currency conversion: approximate informational display only.
+- COD: India only.
+- Returns: MOVA covers wrong, damaged or defective items; customer pays a minimal/actual disclosed return cost for preference or size-related returns, subject to mandatory consumer rights.
+- Budget: avoid paid subscriptions and fixed software fees where possible; per-shipment freight and payment processing costs are unavoidable operating costs.
+
+## Recommended implementation choices
+
+| Area | Recommendation | Why |
+|---|---|---|
+| India courier | Shiprocket Lite first | Free subscription tier to evaluate; pay actual shipping/COD charges per shipment |
+| International courier | Shiprocket international product, subject to lane/rate verification | Aggregates export courier options and tracking; freight/customs costs remain payable |
+| Shipping calculation | Carrier-calculated quote | Uses pickup/delivery postal codes, packed dimensions, chargeable weight and service |
+| Fallback rates | None until negotiated | A guessed fixed fee can undercharge international parcels |
+| Payments | Razorpay Standard hosted checkout | No setup/annual fee advertised; per-successful-transaction fees apply |
+| India price display | Tax-inclusive retail price | More transparent for consumers; requires correct product tax classification |
+| International delivery terms | Evaluate DAP first | Buyer may pay import charges at delivery, but seller-side tax registration can still apply |
+| COD | India only, disabled pending courier verification | Need confirmed serviceability, COD fee, remittance and return-to-origin terms |
+
+## Current activation status
+
+- Destination list is limited to IN, AE, GB, DE, FR, CA and AU.
+- COD is scoped to IN but the master COD switch remains false.
+- Live orders remain false.
+- Shipping prices, tax rates and delivery promises remain blank by design.
+- Online payment endpoint remains disabled.
+- No paid account, courier account, tax registration or payment provider has been created by this code change.
+
+## Why the international countries are not activated yet
+
+A country in the shortlist is not automatically a shippable country. UK low-value consignments can require the overseas seller to register and account for VAT; Australia has GST rules for low-value imported goods; EU imports can attract VAT, customs duty and handling charges. DAP does not remove all seller-side obligations. Each market needs a tax decision before it is made available for real checkout.
+
+## Next implementation sequence
+
+1. Add per-product HSN/tax classification and inclusive-tax calculations, with fail-closed validation when metadata is missing.
+2. Add carrier adapter for Shiprocket live domestic/international rate quotes and tracking; keep manual fixed-rate fallback disabled unless verified.
+3. Add Razorpay hosted checkout, server verification, signed webhooks, idempotent payment state transitions and refunds.
+4. Add shipment creation, label, tracking and India-only COD reconciliation.
+5. Add customer-visible shipping, delivery, returns/refunds, privacy and terms content.
+6. Activate India first after verified GST/courier/payment details; add each export destination only after compliance checks.
