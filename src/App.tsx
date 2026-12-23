@@ -35,6 +35,7 @@ import { JournalStory } from "@/pages/JournalStory";
 import { CollectionsIndex } from "@/pages/CollectionsIndex";
 import { SearchPage } from "@/pages/SearchPage";
 import { NotFound } from "@/pages/NotFound";
+import { DeliveryReturns } from "@/pages/DeliveryReturns";
 import { AdminLogin } from "@/pages/admin/AdminLogin";
 import { AdminShell } from "@/pages/admin/AdminShell";
 import { Dashboard } from "@/pages/admin/Dashboard";
@@ -102,6 +103,7 @@ function CustomerRoutes() {
             <Route path="/wishlist" element={<Wishlist />} />
             <Route path="/bag" element={<BagPage />} />
             <Route path="/checkout" element={<Checkout />} />
+            <Route path="/delivery-returns" element={<DeliveryReturns />} />
             <Route path="/login" element={<AuthPage mode="login" />} />
             <Route path="/signup" element={<AuthPage mode="signup" />} />
             <Route path="/forgot-password" element={<AuthPage mode="forgot" />} />

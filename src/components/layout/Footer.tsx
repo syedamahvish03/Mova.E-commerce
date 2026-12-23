@@ -120,7 +120,7 @@ export function Footer() {
           title="Client care"
           links={[
             { label: "Contact", to: "/journal" },
-            { label: "Delivery & returns", to: "/journal/leather-memory" },
+            { label: "Delivery & returns", to: "/delivery-returns" },
             { label: "Size guide", to: "/product/vittoria-penny-loafer" },
             { label: "Care guide", to: "/journal/leather-memory" },
             { label: "Made to order", to: "/product/sarto-made-to-order-loafer" },
