@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { useCatalogStore } from "@/store/catalogStore";
 import { useShop } from "@/store/ShopContext";
@@ -20,11 +20,43 @@ import { cn } from "@/utils/cn";
 export function AdminOrders() {
   const { id } = useParams();
   const orders = useCatalogStore((s) => s.orders);
+  const refreshOrders = useCatalogStore((s) => s.refreshOrders);
   const order = orders.find((o) => o.id === id);
-  return order ? <OrderDetail order={order} /> : <OrderList orders={orders} />;
+  const [refreshing, setRefreshing] = useState(false);
+  const [loadError, setLoadError] = useState("");
+
+  const refresh = async () => {
+    if (refreshing) return;
+    setRefreshing(true);
+    setLoadError("");
+    try {
+      await refreshOrders();
+    } catch (error) {
+      setLoadError(error instanceof Error ? error.message : "Live orders could not be loaded.");
+    } finally {
+      setRefreshing(false);
+    }
+  };
+
+  useEffect(() => {
+    void refresh();
+  }, []);
+
+  if (order) return <OrderDetail order={order} />;
+  return <OrderList orders={orders} onRefresh={() => void refresh()} refreshing={refreshing} loadError={loadError} />;
 }
 
-function OrderList({ orders }: { orders: AdminOrder[] }) {
+function OrderList({
+  orders,
+  onRefresh,
+  refreshing,
+  loadError,
+}: {
+  orders: AdminOrder[];
+  onRefresh: () => void;
+  refreshing: boolean;
+  loadError: string;
+}) {
   const [q, setQ] = useState("");
   const [status, setStatus] = useState<AdminOrderStatus | "all">("all");
 
@@ -42,7 +74,22 @@ function OrderList({ orders }: { orders: AdminOrder[] }) {
 
   return (
     <div className="space-y-8">
-      <PageHeader label="Atelier · Orders" title="Orders" />
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <PageHeader label="Atelier · Orders" title="Orders" />
+        <button
+          type="button"
+          onClick={onRefresh}
+          disabled={refreshing}
+          className="border border-linedark px-5 py-3 text-[10px] uppercase tracking-[0.18em] text-espresso transition-colors hover:border-espresso disabled:opacity-50"
+        >
+          {refreshing ? "Refreshing…" : "Refresh live orders"}
+        </button>
+      </div>
+      {loadError && (
+        <p role="alert" className="border border-line bg-parchment/60 p-4 text-[12px] leading-relaxed text-espresso/70">
+          {loadError}
+        </p>
+      )}
 
       <div className="flex flex-wrap gap-2">
         <button

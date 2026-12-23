@@ -220,6 +220,7 @@ interface CatalogState {
   addCollection: (c: Collection) => Promise<void>;
   updateCollection: (id: string, patch: Partial<Collection>) => Promise<void>;
   removeCollection: (id: string) => Promise<void>;
+  refreshOrders: () => Promise<void>;
   updateOrderStatus: (id: string, status: AdminOrderStatus) => Promise<void>;
   updateOrderPayment: (id: string) => Promise<void>;
   updateSettings: (patch: Partial<AtelierSettings>) => Promise<void>;
@@ -390,6 +391,12 @@ export const useCatalogStore = create<CatalogState>()((set, get) => ({
   },
 
   /* ——— orders & settings ——— */
+
+  refreshOrders: async () => {
+    if (!isFirebaseConfigured) return;
+    const orders = await loadAdminOrdersViaApi();
+    useCatalogStore.setState({ orders });
+  },
 
   updateOrderStatus: async (id, status) => {
     if (isFirebaseConfigured) {
