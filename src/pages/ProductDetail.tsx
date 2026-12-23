@@ -31,7 +31,8 @@ export function ProductDetail() {
   const [error, setError] = useState(false);
   const { touchRecentlyViewed, recentlyViewed } = useShop();
   const [becauseViewed, setBecauseViewed] = useState<Product[]>([]);
-  const publishedProducts = useCatalogStore((s) => s.products.filter((p) => p.status === "published"));
+  const storeProducts = useCatalogStore((s) => s.products);
+  const publishedProducts = useMemo(() => storeProducts.filter((p) => p.status === "published"), [storeProducts]);
 
   useEffect(() => {
     let mounted = true;
