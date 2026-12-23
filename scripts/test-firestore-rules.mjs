@@ -8,8 +8,8 @@ const rules = await readFile(new URL("../firestore.rules", import.meta.url), "ut
 const testEnv = await initializeTestEnvironment({ projectId, firestore: { rules } });
 
 const anonymousDb = testEnv.unauthenticatedContext().firestore();
-const customerDb = testEnv.authenticatedContext("customer-1").firestore();
-const otherCustomerDb = testEnv.authenticatedContext("customer-2").firestore();
+const customerDb = testEnv.authenticatedContext("customer-1", { email: "customer@example.com" }).firestore();
+const otherCustomerDb = testEnv.authenticatedContext("customer-2", { email: "other@example.com" }).firestore();
 const adminDb = testEnv.authenticatedContext("brand-admin", { brandAdmin: true }).firestore();
 const developerDb = testEnv.authenticatedContext("developer", { developer: true }).firestore();
 
