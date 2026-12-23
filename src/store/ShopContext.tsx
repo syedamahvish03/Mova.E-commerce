@@ -72,7 +72,7 @@ interface ShopContextValue extends PersistedState {
   touchRecentlyViewed: (id: string) => void;
   placeOrder: (order: Order) => void;
   updateProfile: (patch: Partial<UserProfile>) => void;
-  setAccountId: (uid: string | null) => void;
+  setAccountId: (uid: string | null, initialProfile?: Partial<UserProfile>) => void;
   pushToast: (message: string, hint?: string, kind?: Toast["kind"]) => void;
   dismissToast: (id: string) => void;
   bagCount: number;
@@ -144,6 +144,7 @@ export function ShopProvider({ children }: { children: ReactNode }) {
   const [syncRevision, setSyncRevision] = useState(0);
   const [syncRetryRevision, setSyncRetryRevision] = useState(0);
   const accountIdRef = useRef<string | null>(null);
+  const accountInitialProfileRef = useRef<Partial<UserProfile>>({});
   const cloudSyncQueue = useRef<Promise<void>>(Promise.resolve());
   const [state, setState] = useState<PersistedState>(() => loadState(GUEST_STORAGE_KEY, false));
   const catalogProducts = useCatalogStore((s) => s.products);
@@ -160,13 +161,24 @@ export function ShopProvider({ children }: { children: ReactNode }) {
   });
   const toastId = useRef(0);
 
-  const setAccountId = useCallback((uid: string | null) => {
-    if (accountIdRef.current === uid) return;
+  const setAccountId = useCallback((uid: string | null, initialProfile?: Partial<UserProfile>) => {
+    if (accountIdRef.current === uid) {
+      if (uid && initialProfile) {
+        accountInitialProfileRef.current = { ...accountInitialProfileRef.current, ...initialProfile };
+        setState((current) => ({ ...current, profile: { ...current.profile, ...initialProfile } }));
+      }
+      return;
+    }
     accountIdRef.current = uid;
+    accountInitialProfileRef.current = uid ? (initialProfile ?? {}) : {};
     setAccountIdState(uid);
     setHydratedAccountId(null);
     const nextKey = uid ? `${STORAGE_KEY}:customer:${uid}` : GUEST_STORAGE_KEY;
-    setState(loadState(nextKey, uid !== null));
+    const initialState = loadState(nextKey, uid !== null);
+    setState({
+      ...initialState,
+      profile: { ...initialState.profile, ...(uid ? accountInitialProfileRef.current : {}) },
+    });
     setStorageKey(nextKey);
     setSyncStatus(uid ? "loading" : "guest");
     setSyncError("");
@@ -190,7 +202,11 @@ export function ShopProvider({ children }: { children: ReactNode }) {
     const nextKey = accountId ? `${STORAGE_KEY}:customer:${accountId}` : GUEST_STORAGE_KEY;
     let active = true;
     setHydratedAccountId(null);
-    setState(loadState(nextKey, accountId !== null));
+    const initialState = loadState(nextKey, accountId !== null);
+    setState({
+      ...initialState,
+      profile: { ...initialState.profile, ...(accountId ? accountInitialProfileRef.current : {}) },
+    });
     setStorageKey(nextKey);
 
     if (!accountId) {
