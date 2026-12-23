@@ -61,6 +61,7 @@ export function CuratorPanel() {
     } catch (error) {
       console.error("[MOVA] Curator response failed:", error);
       intent = {
+        matched: false,
         reply: "I’m having trouble reaching the collection just now. Please try again in a moment.",
         productIds: [],
         followUps: ["Show me everyday pieces", "Find something for an evening", "Browse the collection"],
