@@ -124,7 +124,14 @@ export function Checkout() {
   useEffect(() => {
     let active = true;
     fetchCommerceHealth()
-      .then((health) => { if (active) setCommerceHealth(health); })
+      .then((health) => {
+        if (!active) return;
+        setCommerceHealth(health);
+        const origin = health?.originCountry;
+        if (origin && health.allowedCountries?.includes(origin)) {
+          setForm((current) => current.country ? current : { ...current, country: origin });
+        }
+      })
       .catch((error) => { if (active) setCommerceError(error instanceof Error ? error.message : "Commerce API unavailable."); })
       .finally(() => { if (active) setCommerceHealthLoading(false); });
     return () => { active = false; };
