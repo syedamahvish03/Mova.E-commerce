@@ -3,8 +3,6 @@ import { Link } from "react-router-dom";
 import { BRAND } from "@/lib/brand";
 import { motion } from "framer-motion";
 import type { EditorialStory, Product } from "@/lib/types";
-import { PRODUCTS } from "@/lib/data/products";
-import { COLLECTIONS } from "@/lib/data/collections";
 import { apiFetchStories, apiForYou } from "@/lib/services/api";
 import { useShop } from "@/store/ShopContext";
 import { useCatalogStore } from "@/store/catalogStore";
@@ -53,10 +51,10 @@ export function Home() {
     };
   }, []);
 
-  const quietEdit = catalogCollections.find((c) => c.featured) ?? catalogCollections[0] ?? COLLECTIONS[0];
-  const featured = quietEdit.productIds
-    .map((id) => catalogProducts.find((product) => product.id === id))
-    .filter(Boolean) as Product[];
+  const quietEdit = catalogCollections.find((c) => c.featured) ?? catalogCollections[0] ?? null;
+  const featured = quietEdit
+    ? quietEdit.productIds.map((id) => catalogProducts.find((product) => product.id === id)).filter(Boolean) as Product[]
+    : [];
   const atelierOne = catalogProducts.find((product) => product.id === "p25");
   const [story, ...otherStories] = journalStories;
   const womenCats = catalogCategories.filter((c) => c.women);
@@ -220,6 +218,7 @@ export function Home() {
       </section>
 
       {/* ————— 04 · The Quiet Edit — current collection ————— */}
+      {quietEdit && (
       <section className="border-y border-line bg-cream/60 py-20 md:py-28">
         <div className="mx-auto max-w-[1440px]">
           <div className="flex flex-wrap items-end justify-between gap-6 px-5 md:px-10">
@@ -258,6 +257,7 @@ export function Home() {
           </Reveal>
         </div>
       </section>
+      )}
 
       {/* ————— 05 · Craft — the dark moment ————— */}
       <section className="bg-espresso py-24 text-ivory md:py-32">
@@ -319,7 +319,7 @@ export function Home() {
         <div className="mt-14 grid gap-14 md:grid-cols-2 md:gap-10">
           {[
             { g: "Women", cats: womenCats, image: velvetEvening },
-            { g: "Men", cats: menCats, image: PRODUCTS[15].images[0] },
+            { g: "Men", cats: menCats, image: campaignSneaker },
           ].map((col, ci) => (
             <Reveal key={col.g} delay={ci * 0.12}>
               <div className="flex items-baseline justify-between border-b border-espresso/20 pb-4">
