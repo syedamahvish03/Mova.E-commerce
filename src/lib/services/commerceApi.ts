@@ -11,11 +11,15 @@ export interface CommerceHealth {
   commerceConfigured: boolean;
   commerceConfigurationError?: string;
   cashOnDeliveryConfigured: boolean;
+  codAllowedCountries?: string[];
   currency: string | null;
   originCountry: string | null;
   allowedCountries: string[];
+  countryCurrencies?: Record<string, string>;
   shippingRates: { standard: number; express: number } | null;
+  countryShippingRates?: Record<string, { standard: number; express: number }>;
   deliveryEstimates: { standard?: string; express?: string } | null;
+  countryDeliveryEstimates?: Record<string, { standard: string; express: string }>;
 }
 
 export interface CheckoutRequest {
@@ -54,6 +58,16 @@ export interface CheckoutQuote {
   tax: number;
   total: number;
   currency: string;
+  displayCurrency?: string;
+  displayRate?: number;
+  displayRateDate?: string | null;
+  displayConversionAvailable?: boolean;
+  displaySubtotal?: number;
+  displayDiscount?: number;
+  displayShipping?: number;
+  displayTax?: number;
+  displayTotal?: number;
+  codAvailable?: boolean;
   deliveryEstimate: string;
 }
 
