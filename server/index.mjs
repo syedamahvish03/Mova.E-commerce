@@ -132,7 +132,8 @@ app.get("/health", async (_req, res) => {
       commerceConfigured: commerceConfig !== null,
       commerceConfigurationError,
       onlinePayments: false,
-      cashOnDeliveryConfigured: commerceConfig?.codEnabled === true && (commerceConfig?.codAllowedCountries?.length ?? 0) > 0,
+      liveOrdersEnabled: commerceConfig?.liveOrdersEnabled === true,
+      cashOnDeliveryConfigured: commerceConfig?.liveOrdersEnabled === true && commerceConfig?.codEnabled === true && (commerceConfig?.codAllowedCountries?.length ?? 0) > 0,
       codAllowedCountries: commerceConfig?.codAllowedCountries ?? [],
       currency: commerceConfig?.currency ?? null,
       originCountry: commerceConfig?.originCountry ?? null,
@@ -151,6 +152,7 @@ app.get("/health", async (_req, res) => {
       commerceConfigured: false,
       commerceConfigurationError: "The API cannot connect to Firestore.",
       onlinePayments: false,
+      liveOrdersEnabled: false,
       cashOnDeliveryConfigured: false,
     });
   }
