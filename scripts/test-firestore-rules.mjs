@@ -50,6 +50,7 @@ try {
   await assertFails(getDoc(doc(otherCustomerDb, "users", "customer-1", "cart", "item-1")));
   await assertSucceeds(setDoc(doc(customerDb, "users", "customer-1", "wishlist", "product-1"), { productId: "product-1" }));
   await assertSucceeds(setDoc(doc(customerDb, "users", "customer-1", "savedForLater", "product-2"), { productId: "product-2" }));
+  await assertSucceeds(setDoc(doc(customerDb, "users", "customer-1", "recentlyViewed", "product-3"), { productId: "product-3" }));
   await assertSucceeds(setDoc(doc(customerDb, "users", "customer-1", "addresses", "address-1"), { city: "Hyderabad", country: "IN" }));
   await assertFails(getDoc(doc(otherCustomerDb, "users", "customer-1", "wishlist", "product-1")));
   await assertFails(getDoc(doc(otherCustomerDb, "users", "customer-1", "savedForLater", "product-2")));
