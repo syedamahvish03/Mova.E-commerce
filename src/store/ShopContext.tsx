@@ -254,15 +254,16 @@ export function ShopProvider({ children }: { children: ReactNode }) {
   const addToBag = useCallback(
     (productId: string, colorId: string, size: string, qty = 1) => {
       const product = getPublishedProduct(productId);
-      if (!product) return;
+      if (!product || !product.sizes.includes(size) || !product.colors.some((color) => color.id === colorId)) return;
+      const safeQty = Number.isFinite(qty) ? Math.min(5, Math.max(1, Math.floor(qty))) : 1;
       const key = `${productId}|${colorId}|${size}`;
       setState((s) => {
         const existing = s.bag.find((i) => i.key === key);
         const bag = existing
           ? s.bag.map((i) =>
-              i.key === key ? { ...i, qty: Math.min(i.qty + qty, 5) } : i
+              i.key === key ? { ...i, qty: Math.min(i.qty + safeQty, 5) } : i
             )
-          : [...s.bag, { key, productId, colorId, size, qty }];
+          : [...s.bag, { key, productId, colorId, size, qty: safeQty }];
         return { ...s, bag };
       });
       pushToast(
@@ -275,12 +276,13 @@ export function ShopProvider({ children }: { children: ReactNode }) {
   );
 
   const updateBagQty = useCallback((key: string, qty: number) => {
+    const safeQty = Number.isFinite(qty) ? Math.min(5, Math.floor(qty)) : 1;
     setState((s) => ({
       ...s,
       bag:
-        qty <= 0
+        safeQty <= 0
           ? s.bag.filter((i) => i.key !== key)
-          : s.bag.map((i) => (i.key === key ? { ...i, qty } : i)),
+          : s.bag.map((i) => (i.key === key ? { ...i, qty: safeQty } : i)),
     }));
   }, []);
 
