@@ -365,11 +365,12 @@ function ProfileSection() {
       <div className="mt-7 space-y-5">
         <AccountField label="First name" value={form.firstName} onChange={(v) => setForm({ ...form, firstName: v })} />
         <AccountField label="Last name" value={form.lastName} onChange={(v) => setForm({ ...form, lastName: v })} />
-        <AccountField label="Email" value={form.email} onChange={(v) => setForm({ ...form, email: v })} />
+        <AccountField label="Account email" value={form.email} onChange={() => undefined} disabled />
+        <p className="text-[11.5px] font-light text-espresso/50">Your sign-in email is managed by your secure account. Email changes require a separate verification step.</p>
       </div>
       <button
         onClick={() => {
-          updateProfile(form);
+          updateProfile({ firstName: form.firstName, lastName: form.lastName });
           pushToast("Profile updated", "Your details are saved", "neutral");
         }}
         className="mt-8 bg-espresso px-8 py-4 text-[11px] font-medium uppercase tracking-[0.24em] text-ivory transition-colors hover:bg-bark"
@@ -698,7 +699,7 @@ function SettingsSection() {
 
 /* ————— small bits ————— */
 
-function AccountField({ label, value, onChange, placeholder }: { label: string; value: string; onChange: (v: string) => void; placeholder?: string }) {
+function AccountField({ label, value, onChange, placeholder, disabled = false }: { label: string; value: string; onChange: (v: string) => void; placeholder?: string; disabled?: boolean }) {
   return (
     <div>
       <label className="label-caps text-espresso/50">{label}</label>
@@ -706,7 +707,9 @@ function AccountField({ label, value, onChange, placeholder }: { label: string; 
         value={value}
         onChange={(e) => onChange(e.target.value)}
         placeholder={placeholder}
-        className="mt-2 w-full border border-linedark bg-parchment px-4 py-3.5 text-[14px] font-light text-espresso placeholder:text-espresso/35 focus:border-espresso focus:outline-none"
+        disabled={disabled}
+        readOnly={disabled}
+        className="mt-2 w-full border border-linedark bg-parchment px-4 py-3.5 text-[14px] font-light text-espresso placeholder:text-espresso/35 focus:border-espresso focus:outline-none disabled:cursor-not-allowed disabled:opacity-65"
       />
     </div>
   );
