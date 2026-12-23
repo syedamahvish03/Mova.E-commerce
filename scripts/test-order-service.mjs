@@ -492,6 +492,17 @@ test("multi-country checkout uses explicit country-specific shipping and tax rat
     assert.equal(us.displayCurrency, "USD");
     assert.equal(us.displayTotal, 121.74);
     assert.equal(us.codAvailable, false);
+    assert.equal(us.deliveryEstimate, "8–12 days");
+    await assert.rejects(
+      createCashOnDeliveryOrder({
+        db,
+        uid: "customer-us",
+        email: "us-customer@example.test",
+        body: usRequest,
+        idempotencyKey: "checkout-us-cod-001",
+      }),
+      (error) => error instanceof HttpError && error.status === 400,
+    );
   } finally {
     process.env.ALLOWED_SHIPPING_COUNTRIES = previous.countries;
     if (previous.countryShipping === undefined) delete process.env.COUNTRY_SHIPPING_RATES_JSON;
@@ -515,7 +526,12 @@ test("multi-country configuration refuses missing country-specific tax or shippi
   };
   try {
     process.env.ALLOWED_SHIPPING_COUNTRIES = "IN,US";
+    process.env.COUNTRY_CURRENCY_MAP_JSON = JSON.stringify({ IN: "INR" });
+    process.env.COUNTRY_DELIVERY_ESTIMATES_JSON = JSON.stringify({ IN: { standard: "3–5 days", express: "1–2 days" }, US: { standard: "8–12 days", express: "4–6 days" } });
+    assert.throws(() => readCommerceConfig(), (error) => error instanceof HttpError && error.status === 503);
     process.env.COUNTRY_CURRENCY_MAP_JSON = JSON.stringify({ IN: "INR", US: "USD" });
+    process.env.COUNTRY_DELIVERY_ESTIMATES_JSON = JSON.stringify({ IN: { standard: "3–5 days", express: "1–2 days" } });
+    assert.throws(() => readCommerceConfig(), (error) => error instanceof HttpError && error.status === 503);
     process.env.COUNTRY_DELIVERY_ESTIMATES_JSON = JSON.stringify({ IN: { standard: "3–5 days", express: "1–2 days" }, US: { standard: "8–12 days", express: "4–6 days" } });
     process.env.COUNTRY_SHIPPING_RATES_JSON = JSON.stringify({ IN: { standard: 5, express: 15 } });
     process.env.COUNTRY_TAX_RATE_BPS_JSON = JSON.stringify({ IN: 1000, US: 850 });
