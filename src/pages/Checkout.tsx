@@ -346,7 +346,36 @@ export function Checkout() {
                       <Field label="Postal code" error={errors.postal} value={form.postal} onChange={(v) => setForm({ ...form, postal: v })} />
                     </div>
                     <div className="grid gap-5 sm:grid-cols-2">
-                      <Field label="Country code" placeholder={commerceHealth?.allowedCountries?.join(", ") || "For example: IN"} error={errors.country} value={form.country} onChange={(v) => setForm({ ...form, country: v })} />
+                      <div>
+                        <label className="label-caps text-espresso/50" htmlFor="checkout-country">Delivery country</label>
+                        <select
+                          id="checkout-country"
+                          value={form.country}
+                          onChange={(event) => setForm({ ...form, country: event.target.value })}
+                          disabled={!commerceHealth?.allowedCountries?.length}
+                          aria-invalid={!!errors.country}
+                          aria-describedby={errors.country ? "checkout-country-error" : "checkout-country-help"}
+                          className={cn(
+                            "mt-2 w-full border border-linedark bg-parchment px-4 py-3.5 text-[14px] font-light text-espresso focus:border-espresso focus:outline-none disabled:cursor-not-allowed disabled:opacity-60",
+                            errors.country && "border-[#9a4b3a]"
+                          )}
+                        >
+                          <option value="">Select your country</option>
+                          {(commerceHealth?.allowedCountries ?? []).map((code) => {
+                            const name = new Intl.DisplayNames(["en"], { type: "region" }).of(code);
+                            return <option key={code} value={code}>{name && name !== code ? `${name} (${code})` : code}</option>;
+                          })}
+                        </select>
+                        {errors.country ? (
+                          <p id="checkout-country-error" className="mt-1.5 text-[11.5px] font-light text-[#8a4030]">{errors.country}</p>
+                        ) : (
+                          <p id="checkout-country-help" className="mt-1.5 text-[11px] font-light text-espresso/45">
+                            {commerceHealth?.allowedCountries?.length
+                              ? "Delivery is available only to the countries listed here."
+                              : "Available destinations will appear when international shipping is configured."}
+                          </p>
+                        )}
+                      </div>
                       <Field label="Phone" error={errors.phone} value={form.phone} onChange={(v) => setForm({ ...form, phone: v })} />
                     </div>
                   </div>
