@@ -433,6 +433,62 @@ test("commerce configuration rejects malformed countries, rates and toggles", ()
   }
 });
 
+
+test("multi-country checkout uses explicit country-specific shipping and tax rates", async () => {
+  const previous = {
+    countries: process.env.ALLOWED_SHIPPING_COUNTRIES,
+    countryShipping: process.env.COUNTRY_SHIPPING_RATES_JSON,
+    countryTax: process.env.COUNTRY_TAX_RATE_BPS_JSON,
+  };
+  try {
+    process.env.ALLOWED_SHIPPING_COUNTRIES = "IN,US";
+    process.env.COUNTRY_SHIPPING_RATES_JSON = JSON.stringify({
+      IN: { standard: 5, express: 15 }, US: { standard: 12, express: 25 },
+    });
+    process.env.COUNTRY_TAX_RATE_BPS_JSON = JSON.stringify({ IN: 1000, US: 850 });
+    const db = new FakeFirestore({ "products/p01": product });
+    const india = await createCheckoutQuote(db, makeRequest(1));
+    const usRequest = makeRequest(1);
+    usRequest.shippingAddress.country = "US";
+    const us = await createCheckoutQuote(db, usRequest);
+    assert.equal(india.shipping, 5);
+    assert.equal(india.tax, 10.5);
+    assert.equal(us.shipping, 12);
+    assert.equal(us.tax, 9.52);
+  } finally {
+    process.env.ALLOWED_SHIPPING_COUNTRIES = previous.countries;
+    if (previous.countryShipping === undefined) delete process.env.COUNTRY_SHIPPING_RATES_JSON;
+    else process.env.COUNTRY_SHIPPING_RATES_JSON = previous.countryShipping;
+    if (previous.countryTax === undefined) delete process.env.COUNTRY_TAX_RATE_BPS_JSON;
+    else process.env.COUNTRY_TAX_RATE_BPS_JSON = previous.countryTax;
+  }
+});
+
+test("multi-country configuration refuses missing country-specific tax or shipping settings", () => {
+  const previous = {
+    countries: process.env.ALLOWED_SHIPPING_COUNTRIES,
+    countryShipping: process.env.COUNTRY_SHIPPING_RATES_JSON,
+    countryTax: process.env.COUNTRY_TAX_RATE_BPS_JSON,
+  };
+  try {
+    process.env.ALLOWED_SHIPPING_COUNTRIES = "IN,US";
+    process.env.COUNTRY_SHIPPING_RATES_JSON = JSON.stringify({ IN: { standard: 5, express: 15 } });
+    process.env.COUNTRY_TAX_RATE_BPS_JSON = JSON.stringify({ IN: 1000, US: 850 });
+    assert.throws(() => readCommerceConfig(), (error) => error instanceof HttpError && error.status === 503);
+    process.env.COUNTRY_SHIPPING_RATES_JSON = JSON.stringify({
+      IN: { standard: 5, express: 15 }, US: { standard: 12, express: 25 },
+    });
+    process.env.COUNTRY_TAX_RATE_BPS_JSON = JSON.stringify({ IN: 1000 });
+    assert.throws(() => readCommerceConfig(), (error) => error instanceof HttpError && error.status === 503);
+  } finally {
+    process.env.ALLOWED_SHIPPING_COUNTRIES = previous.countries;
+    if (previous.countryShipping === undefined) delete process.env.COUNTRY_SHIPPING_RATES_JSON;
+    else process.env.COUNTRY_SHIPPING_RATES_JSON = previous.countryShipping;
+    if (previous.countryTax === undefined) delete process.env.COUNTRY_TAX_RATE_BPS_JSON;
+    else process.env.COUNTRY_TAX_RATE_BPS_JSON = previous.countryTax;
+  }
+});
+
 test("commerce configuration normalizes valid shipping rates and preserves explicit COD state", () => {
   const config = readCommerceConfig();
   assert.deepEqual(config.allowedCountries, ["IN"]);
