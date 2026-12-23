@@ -203,16 +203,18 @@ export function ShopProvider({ children }: { children: ReactNode }) {
       readCustomerRecords<BagItem>(accountId, "cart"),
       readCustomerRecords<{ productId: string }>(accountId, "wishlist"),
       readCustomerRecords<{ productId: string }>(accountId, "savedForLater"),
+      readCustomerRecords<{ productId: string }>(accountId, "recentlyViewed"),
       readCustomerRecords<Order>(accountId, "orders"),
       readCustomerRecords<UserProfile["addresses"][number]>(accountId, "addresses"),
       readCustomerProfile(accountId),
-    ]).then(([remoteBag, remoteWishlist, remoteSavedForLater, remoteOrders, remoteAddresses, remoteProfile]) => {
+    ]).then(([remoteBag, remoteWishlist, remoteSavedForLater, remoteRecentlyViewed, remoteOrders, remoteAddresses, remoteProfile]) => {
       if (!active || accountIdRef.current !== accountId) return;
       setState((current) => ({
         ...current,
         bag: remoteBag.map(({ id, ...item }) => ({ ...item, key: item.key || id }) as BagItem),
         wishlist: remoteWishlist.map((item) => item.productId || item.id),
         savedForLater: remoteSavedForLater.map((item) => item.productId || item.id),
+        recentlyViewed: remoteRecentlyViewed.map((item) => item.productId || item.id).slice(0, 8),
         orders: remoteOrders.map(({ id, ...order }) => ({ ...order, id }) as Order),
         profile: {
           ...current.profile,
@@ -251,6 +253,7 @@ export function ShopProvider({ children }: { children: ReactNode }) {
     const bagSnapshot = state.bag.map((item) => ({ id: item.key, ...item }));
     const wishlistSnapshot = state.wishlist.map((productId) => ({ id: productId, productId }));
     const savedForLaterSnapshot = state.savedForLater.map((productId) => ({ id: productId, productId }));
+    const recentlyViewedSnapshot = state.recentlyViewed.slice(0, 8).map((productId) => ({ id: productId, productId }));
     const addressSnapshot = state.profile.addresses.map((address) => ({ ...address }));
     setSyncStatus("saving");
     setSyncError("");
@@ -261,6 +264,7 @@ export function ShopProvider({ children }: { children: ReactNode }) {
         replaceCustomerRecords(uid, "cart", bagSnapshot),
         replaceCustomerRecords(uid, "wishlist", wishlistSnapshot),
         replaceCustomerRecords(uid, "savedForLater", savedForLaterSnapshot),
+        replaceCustomerRecords(uid, "recentlyViewed", recentlyViewedSnapshot),
         replaceCustomerRecords(uid, "addresses", addressSnapshot),
         saveCustomerProfile(uid, state.profile),
       ]);
@@ -276,7 +280,7 @@ export function ShopProvider({ children }: { children: ReactNode }) {
         setSyncError("Some changes could not be saved to your account. Check your connection and use Retry sync. Your account data has not been copied to this device.");
       }
     });
-  }, [accountId, hydratedAccountId, syncRetryRevision, state.bag, state.wishlist, state.savedForLater, state.profile]);
+  }, [accountId, hydratedAccountId, syncRetryRevision, state.bag, state.wishlist, state.savedForLater, state.recentlyViewed, state.profile]);
   const setOverlay = useCallback((key: keyof Overlays, open: boolean) => {
     setOverlays((o) => ({ ...o, [key]: open }));
   }, []);
