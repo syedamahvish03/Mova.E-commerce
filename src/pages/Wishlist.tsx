@@ -2,9 +2,9 @@ import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { AnimatePresence, motion } from "framer-motion";
 import type { Product } from "@/lib/types";
-import { getProductById } from "@/lib/data/products";
 import { apiSuggestionsForWishlist } from "@/lib/services/api";
 import { useShop } from "@/store/ShopContext";
+import { useCatalogStore } from "@/store/catalogStore";
 import { ProductCard } from "@/components/ui/ProductCard";
 import { SmartImage } from "@/components/ui/SmartImage";
 import { EmptyState } from "@/components/ui/states";
@@ -23,14 +23,16 @@ export function Wishlist() {
   const [compareSet, setCompareSet] = useState<string[]>([]);
   const [suggestions, setSuggestions] = useState<Product[]>([]);
   const [sizePick, setSizePick] = useState<Record<string, string>>({});
+  const storeProducts = useCatalogStore((s) => s.products);
+  const publishedProducts = useMemo(() => storeProducts.filter((p) => p.status === "published"), [storeProducts]);
 
   useEffect(() => {
     apiSuggestionsForWishlist(wishlist).then(setSuggestions);
   }, [wishlist]);
 
   const items = useMemo(
-    () => wishlist.map((id) => getProductById(id)).filter(Boolean) as Product[],
-    [wishlist]
+    () => wishlist.map((id) => publishedProducts.find((product) => product.id === id)).filter(Boolean) as Product[],
+    [wishlist, publishedProducts]
   );
 
   const toggleCompare = (id: string) => {
@@ -40,7 +42,7 @@ export function Wishlist() {
   };
 
   const compareItems = compareSet
-    .map((id) => getProductById(id))
+    .map((id) => publishedProducts.find((product) => product.id === id))
     .filter(Boolean) as Product[];
 
   if (items.length === 0) {
