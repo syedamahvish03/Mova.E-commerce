@@ -6,6 +6,8 @@ test("Vite can load the existing catalogue and editorial seed modules", async ()
   const vite = await createServer({
     configFile: "./vite.config.ts",
     server: { middlewareMode: true },
+    // The SSR loader imports source modules directly; browser dependency scanning is unnecessary.
+    optimizeDeps: { noDiscovery: true, include: [] },
     appType: "custom",
     logLevel: "error",
   });
