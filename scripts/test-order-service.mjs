@@ -18,6 +18,7 @@ process.env.COUNTRY_DELIVERY_ESTIMATES_JSON = JSON.stringify({
 });
 process.env.SHIPPING_RATES_JSON = JSON.stringify({ standard: 5, express: 15 });
 process.env.TAX_RATE_BPS = "1000";
+process.env.LIVE_ORDERS_ENABLED = "true";
 process.env.COD_ENABLED = "true";
 process.env.COD_ALLOWED_COUNTRIES = "IN";
 process.env.PROMO_CODES_JSON = JSON.stringify({
@@ -136,6 +137,25 @@ test("checkout quote rejects unavailable stock and unapproved shipping countries
     createCheckoutQuote(db, invalidCountry),
     (error) => error instanceof HttpError && error.status === 400,
   );
+});
+
+test("live COD order acceptance stays disabled until the launch switch is enabled", async () => {
+  const previous = process.env.LIVE_ORDERS_ENABLED;
+  process.env.LIVE_ORDERS_ENABLED = "false";
+  try {
+    await assert.rejects(
+      createCashOnDeliveryOrder({
+        db: new FakeFirestore({ "products/p01": product }),
+        uid: "customer-live-disabled",
+        email: "disabled@example.test",
+        body: makeRequest(1),
+        idempotencyKey: "checkout-live-disabled-001",
+      }),
+      (error) => error instanceof HttpError && error.status === 503,
+    );
+  } finally {
+    process.env.LIVE_ORDERS_ENABLED = previous;
+  }
 });
 
 test("COD order creation reserves stock and is idempotent", async () => {
