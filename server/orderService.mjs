@@ -186,7 +186,7 @@ export function readCommerceConfig({ requireCod = false } = {}) {
 }
 
 const FX_CACHE_TTL_MS = 6 * 60 * 60 * 1000;
-let fxCache = { rates: {}, date: "", fetchedAt: 0 };
+let fxCache = {};
 
 async function addDisplayCurrency(quote, country, currency, config) {
   if (currency === "EUR") {
@@ -204,21 +204,23 @@ async function addDisplayCurrency(quote, country, currency, config) {
       codAvailable: config.codEnabled && config.codAllowedCountries.includes(country),
     };
   }
-  let rate = Number(fxCache.rates[currency]);
-  let rateDate = fxCache.date;
-  if (!rate || Date.now() - fxCache.fetchedAt > FX_CACHE_TTL_MS) {
+  const cachedRate = fxCache[currency];
+  let rate = cachedRate && Date.now() - cachedRate.fetchedAt < FX_CACHE_TTL_MS ? cachedRate.rate : 0;
+  let rateDate = rate ? cachedRate.date : "";
+  if (!rate) {
     try {
-      const response = await fetch(`https://api.frankfurter.dev/v1/latest?base=EUR&symbols=${encodeURIComponent(currency)}`, {
+      const response = await fetch(`https://api.frankfurter.dev/v2/rate/eur/${encodeURIComponent(currency.toLowerCase())}`, {
         signal: AbortSignal.timeout(5000),
         headers: { Accept: "application/json" },
       });
       if (!response.ok) throw new Error("FX reference service unavailable.");
       const payload = await response.json();
-      const fetchedRate = Number(payload?.rates?.[currency]);
-      if (!Number.isFinite(fetchedRate) || fetchedRate <= 0 || payload?.base !== "EUR" || !/^\d{4}-\d{2}-\d{2}$/.test(String(payload?.date ?? ""))) {
+      const fetchedRate = Number(payload?.rate);
+      if (!Number.isFinite(fetchedRate) || fetchedRate <= 0 || payload?.base !== "EUR" ||
+          payload?.quote !== currency || !/^\d{4}-\d{2}-\d{2}$/.test(String(payload?.date ?? ""))) {
         throw new Error("FX reference response was invalid.");
       }
-      fxCache = { rates: { ...fxCache.rates, [currency]: fetchedRate }, date: payload.date, fetchedAt: Date.now() };
+      fxCache[currency] = { rate: fetchedRate, date: payload.date, fetchedAt: Date.now() };
       rate = fetchedRate;
       rateDate = payload.date;
     } catch {
