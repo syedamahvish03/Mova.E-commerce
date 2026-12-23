@@ -17,15 +17,18 @@ The API is a separate Node service so it can run on a free external host without
 
 - `FIREBASE_SERVICE_ACCOUNT_JSON` — service-account JSON stored as a server secret
 - `APP_ORIGINS` — comma-separated exact storefront origins; required in production
-- `STORE_CURRENCY=EUR` — the current catalogue prices are stored in EUR; the API refuses a different currency until a conversion strategy exists
+- `STORE_CURRENCY=EUR` — catalogue prices, order records, shipping charges, tax amounts and COD settlement remain EUR
 - `STORE_ORIGIN_COUNTRY=IN` — MOVA's dispatch origin, currently India; use a two-letter ISO country code
 - `STORE_BRAND_CODE=MOVA` — short order-reference prefix; update it alongside `VITE_BRAND_NAME` when the final brand is chosen
 - `ALLOWED_SHIPPING_COUNTRIES` — comma-separated uppercase country codes
 - `SHIPPING_RATES_JSON` — default standard/express rates in major currency units
 - `TAX_RATE_BPS` — default tax rate in basis points; 0 is allowed only when appropriate for the store's tax obligations
 - `COUNTRY_SHIPPING_RATES_JSON` — required for multiple enabled countries; maps each allowed country code to standard/express shipping rates
-- `COUNTRY_TAX_RATE_BPS_JSON` — required for multiple enabled countries; maps each allowed country code to its legally verified tax rate in basis points
+- `COUNTRY_TAX_RATE_BPS_JSON` — required for every enabled country; maps each country to its legally verified tax rate in basis points (1 basis point = 0.01%)
+- `COUNTRY_CURRENCY_MAP_JSON` — required for every enabled country; maps ISO country codes to ISO 4217 local display currencies
+- `COUNTRY_DELIVERY_ESTIMATES_JSON` — required for every enabled country; maps standard/express methods to verified delivery wording
 - `COD_ENABLED=false` — keep disabled until the store's delivery and cash-collection process is configured
+- `COD_ALLOWED_COUNTRIES` — explicit subset of enabled destinations where courier cash collection, remittance, return handling and reconciliation are confirmed
 - `PROMO_CODES_JSON` — optional server-owned promotion configuration
 - `DELIVERY_ESTIMATES_JSON` — optional server-owned delivery text
 - `IMAGEKIT_PUBLIC_KEY` and `IMAGEKIT_PRIVATE_KEY` — optional server-only credentials for signed product image uploads
@@ -51,4 +54,10 @@ The admin image manager supports signed direct uploads to ImageKit when its serv
 
 MOVA's proposed first destination list is India (IN), UAE (AE), Saudi Arabia (SA), United Kingdom (GB), United States (US), Germany (DE), France (FR), Italy (IT), Netherlands (NL), Canada (CA), Australia (AU), and Singapore (SG). This is a staged market shortlist, not a declaration that shipping is commercially enabled in every market. The dispatch origin is India (IN).
 
-The checkout validates the selected two-letter country code against `ALLOWED_SHIPPING_COUNTRIES`. When more than one country is enabled, the API requires a complete country-specific shipping-rate map and tax-rate map for every enabled country; it refuses to quote or accept orders if either map is incomplete. Shipping and tax are calculated server-side from the destination country, never from values submitted by the browser. The current catalogue and API currency remain EUR; international currency conversion is not enabled. Country eligibility, tax treatment, customs/import duties, shipping rates and delivery estimates must be verified before enabling each destination.
+The checkout validates the selected two-letter country code against `ALLOWED_SHIPPING_COUNTRIES`. Every enabled destination must have a complete country-specific shipping-rate map, tax-rate map, display-currency mapping and standard/express delivery estimate; the API refuses to quote or accept orders if any are missing. Shipping and tax are calculated server-side from the destination country, never from values submitted by the browser. Rates and tax are expressed in EUR. The catalogue, order records and COD settlement remain EUR.
+
+For local price context, the quote endpoint requests a current reference rate from Frankfurter's free public API (no API key) and returns an approximate local-currency equivalent with the reference date. Rates are cached in the API process for up to six hours. If the rate service is unavailable or does not support a currency, checkout safely falls back to EUR; it never blocks an order or fabricates a rate. The local amount is informational only and is not the amount charged or collected. The final order total remains EUR. Reference rates are not payment-provider rates and may differ from a bank or courier conversion.
+
+COD is controlled separately from shipping eligibility. `COD_ENABLED=true` is insufficient by itself: the destination must also appear in `COD_ALLOWED_COUNTRIES`. The server checks this at order creation, and the checkout hides COD availability for other countries. Do not enable COD for a destination until the courier confirms collection coverage, remittance timing, failed-delivery/return costs and reconciliation procedures.
+
+Tax percentages and whether tax is legally due, included or additional must be confirmed for MOVA's India dispatch/export obligations and each destination before launch. The current calculation treats configured tax as an additional amount on the discounted merchandise plus shipping. It does not calculate customs duties, import VAT collected by couriers, brokerage or destination-specific exemptions. These must be confirmed and represented before activating each country.
