@@ -221,7 +221,7 @@ export function ShopProvider({ children }: { children: ReactNode }) {
       readCustomerRecords<BagItem>(accountId, "cart"),
       readCustomerRecords<{ productId: string }>(accountId, "wishlist"),
       readCustomerRecords<{ productId: string }>(accountId, "savedForLater"),
-      readCustomerRecords<{ productId: string }>(accountId, "recentlyViewed"),
+      readCustomerRecords<{ productId: string; position?: number }>(accountId, "recentlyViewed"),
       readCustomerRecords<Order>(accountId, "orders"),
       readCustomerRecords<UserProfile["addresses"][number]>(accountId, "addresses"),
       readCustomerProfile(accountId),
@@ -232,7 +232,11 @@ export function ShopProvider({ children }: { children: ReactNode }) {
         bag: remoteBag.map(({ id, ...item }) => ({ ...item, key: item.key || id }) as BagItem),
         wishlist: remoteWishlist.map((item) => item.productId || item.id),
         savedForLater: remoteSavedForLater.map((item) => item.productId || item.id),
-        recentlyViewed: remoteRecentlyViewed.map((item) => item.productId || item.id).slice(0, 8),
+        recentlyViewed: [...remoteRecentlyViewed]
+          .sort((a, b) => (a.position ?? Number.MAX_SAFE_INTEGER) - (b.position ?? Number.MAX_SAFE_INTEGER))
+          .map((item) => item.productId || item.id)
+          .filter((id): id is string => typeof id === "string" && id.length > 0)
+          .slice(0, 8),
         orders: remoteOrders.map(({ id, ...order }) => ({ ...order, id }) as Order),
         profile: {
           ...current.profile,
@@ -274,7 +278,7 @@ export function ShopProvider({ children }: { children: ReactNode }) {
     const bagSnapshot = state.bag.map((item) => ({ id: item.key, ...item }));
     const wishlistSnapshot = state.wishlist.map((productId) => ({ id: productId, productId }));
     const savedForLaterSnapshot = state.savedForLater.map((productId) => ({ id: productId, productId }));
-    const recentlyViewedSnapshot = state.recentlyViewed.slice(0, 8).map((productId) => ({ id: productId, productId }));
+    const recentlyViewedSnapshot = state.recentlyViewed.slice(0, 8).map((productId, position) => ({ id: productId, productId, position }));
     const addressSnapshot = state.profile.addresses.map((address) => ({ ...address }));
     setSyncStatus("saving");
     setSyncError("");
