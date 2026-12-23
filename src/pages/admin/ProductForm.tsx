@@ -233,7 +233,7 @@ export function ProductForm() {
       }
     }
     if (form.images.length === 0) e.images = "Add at least one photograph.";
-    if (form.hsnCode.trim() && !/^\\d{4,8}$/.test(form.hsnCode.trim())) e.hsnCode = "Enter a 4–8 digit HSN code.";
+    if (form.hsnCode.trim() && !/^\d{4,8}$/.test(form.hsnCode.trim())) e.hsnCode = "Enter a 4–8 digit HSN code.";
     if (form.gstRatePercent.trim() && (!Number.isFinite(Number(form.gstRatePercent)) || ![5, 18].includes(Number(form.gstRatePercent)))) e.gstRatePercent = "Use only the confirmed 5% or 18% footwear GST rate.";
     if (form.indiaRetailPriceInr.trim() && (!Number.isFinite(Number(form.indiaRetailPriceInr)) || Number(form.indiaRetailPriceInr) <= 0)) e.indiaRetailPriceInr = "Enter a positive INR retail price.";
     const parcelValues = [form.packedWeightGrams, form.packedLengthCm, form.packedWidthCm, form.packedHeightCm];

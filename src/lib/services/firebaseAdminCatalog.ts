@@ -91,7 +91,7 @@ export async function saveAdminProduct(product: AdminProduct | Product & { statu
   const totalStock = sizes.reduce((total, size) => total + Number(inventory[size]), 0);
   const taxFields = [product.hsnCode, product.gstRateBps, product.indiaRetailPriceInr];
   if (taxFields.some((value) => value !== undefined && value !== "")) {
-    if (!/^\\d{4,8}$/.test(String(product.hsnCode ?? ""))) {
+    if (!/^\d{4,8}$/.test(String(product.hsnCode ?? ""))) {
       throw new Error("Enter a verified 4–8 digit HSN code or leave all India tax fields blank.");
     }
     if (![500, 1800].includes(Number(product.gstRateBps))) {
