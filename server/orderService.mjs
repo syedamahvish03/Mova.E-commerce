@@ -59,7 +59,7 @@ export function readCommerceConfig({ requireCod = false } = {}) {
 
   const taxRateBpsRaw = requiredEnv("TAX_RATE_BPS");
   const taxRateBps = Number(taxRateBpsRaw);
-  if (!/^\\d+$/.test(taxRateBpsRaw) || !Number.isInteger(taxRateBps) || taxRateBps < 0 || taxRateBps > 10000) {
+  if (!/^\d+$/.test(taxRateBpsRaw) || !Number.isInteger(taxRateBps) || taxRateBps < 0 || taxRateBps > 10000) {
     throw new HttpError(503, "TAX_RATE_BPS must be an integer from 0 to 10000.");
   }
 
