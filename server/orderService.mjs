@@ -23,7 +23,7 @@ function parseJsonEnv(name, fallback) {
   }
 }
 
-export function readCommerceConfig({ requireCod = false } = {}) {
+export function readCommerceConfig({ requireCod = false, requireLiveOrders = false } = {}) {
   const currency = requiredEnv("STORE_CURRENCY").toUpperCase();
   const originCountry = requiredEnv("STORE_ORIGIN_COUNTRY").toUpperCase();
   if (!/^[A-Z]{2}$/.test(originCountry)) {
@@ -113,6 +113,14 @@ export function readCommerceConfig({ requireCod = false } = {}) {
     throw new HttpError(503, "COD_ENABLED must be either true or false.");
   }
   const codEnabled = codValue === "true";
+  const liveOrdersValue = process.env.LIVE_ORDERS_ENABLED;
+  if (liveOrdersValue !== undefined && liveOrdersValue !== "true" && liveOrdersValue !== "false") {
+    throw new HttpError(503, "LIVE_ORDERS_ENABLED must be either true or false.");
+  }
+  const liveOrdersEnabled = liveOrdersValue === "true";
+  if (requireLiveOrders && !liveOrdersEnabled) {
+    throw new HttpError(503, "Live order acceptance is disabled until the store is approved for launch.");
+  }
   const codAllowedCountries = (process.env.COD_ALLOWED_COUNTRIES ?? "")
     .split(",").map((value) => value.trim().toUpperCase()).filter(Boolean);
   if (new Set(codAllowedCountries).size !== codAllowedCountries.length ||
@@ -179,6 +187,7 @@ export function readCommerceConfig({ requireCod = false } = {}) {
     countryCurrencies,
     countryDeliveryEstimates,
     codEnabled,
+    liveOrdersEnabled,
     codAllowedCountries,
     promoCodes,
     deliveryEstimates,
@@ -420,7 +429,7 @@ export async function createCheckoutQuote(db, body) {
 
 export async function createCashOnDeliveryOrder({ db, uid, email, body, idempotencyKey }) {
   const input = validateCheckoutInput(body);
-  const config = readCommerceConfig({ requireCod: true });
+  const config = readCommerceConfig({ requireCod: true, requireLiveOrders: true });
   if (!config.codAllowedCountries.includes(input.shippingAddress.country)) {
     throw new HttpError(400, "Cash on delivery is not available for the selected destination.");
   }
