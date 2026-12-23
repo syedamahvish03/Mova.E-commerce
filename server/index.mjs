@@ -132,12 +132,16 @@ app.get("/health", async (_req, res) => {
       commerceConfigured: commerceConfig !== null,
       commerceConfigurationError,
       onlinePayments: false,
-      cashOnDeliveryConfigured: commerceConfig?.codEnabled === true,
+      cashOnDeliveryConfigured: commerceConfig?.codEnabled === true && (commerceConfig?.codAllowedCountries?.length ?? 0) > 0,
+      codAllowedCountries: commerceConfig?.codAllowedCountries ?? [],
       currency: commerceConfig?.currency ?? null,
       originCountry: commerceConfig?.originCountry ?? null,
       allowedCountries: commerceConfig?.allowedCountries ?? [],
+      countryCurrencies: commerceConfig?.countryCurrencies ?? {},
       shippingRates: commerceConfig?.shippingRates ?? null,
+      countryShippingRates: commerceConfig?.countryShippingRates ?? {},
       deliveryEstimates: commerceConfig?.deliveryEstimates ?? null,
+      countryDeliveryEstimates: commerceConfig?.countryDeliveryEstimates ?? {},
     });
   } catch {
     return res.status(503).json({
