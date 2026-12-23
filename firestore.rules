@@ -47,7 +47,7 @@ service cloud.firestore {
       allow read: if isOwner(uid) || isBrandAdmin();
       allow update: if isOwner(uid)
         && !request.resource.data.diff(resource.data).affectedKeys()
-          .hasAny(["role", "roles", "brandAdmin", "developer", "uid"]);
+          .hasAny(["role", "roles", "brandAdmin", "developer", "uid", "email"]);
       allow delete: if false;
 
       match /addresses/{addressId} {
