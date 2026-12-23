@@ -7,7 +7,7 @@ import { apiFetchCollection, filterProducts, sortProducts } from "@/lib/services
 import { useCatalogStore } from "@/store/catalogStore";
 import { COLOR_FILTERS, MATERIALS, OCCASIONS, PRICE_BANDS, SIZES, STYLES } from "@/lib/data/catalog";
 import { ProductCard } from "@/components/ui/ProductCard";
-import { SectionHeading, SkeletonGrid } from "@/components/ui/states";
+import { ErrorState, SectionHeading, SkeletonGrid } from "@/components/ui/states";
 import { EmptyState } from "@/components/ui/states";
 import { Reveal } from "@/components/ui/Reveal";
 import { IconChevron, IconClose, IconFilter } from "@/components/ui/icons";
@@ -34,6 +34,7 @@ export function Shop() {
   const [filters, setFilters] = useState<ProductFilters>(DEFAULT_FILTERS);
   const [sort, setSort] = useState(searchParams.get("sort") ?? "featured");
   const [loading, setLoading] = useState(true);
+  const [collectionError, setCollectionError] = useState(false);
   const [mobileFilters, setMobileFilters] = useState(false);
 
   /* Live catalogue — the atelier's published pieces. */
@@ -60,16 +61,20 @@ export function Shop() {
   useEffect(() => {
     let mounted = true;
     setLoading(true);
+    setCollectionError(false);
     (async () => {
-      if (slug) {
-        const c = await apiFetchCollection(slug);
-        if (mounted) {
-          setCollection(c);
-          setLoading(false);
+      try {
+        if (slug) {
+          const c = await apiFetchCollection(slug);
+          if (mounted) setCollection(c);
+        } else {
+          setCollection(null);
+          await new Promise((r) => setTimeout(r, 350));
         }
-      } else {
-        setCollection(null);
-        await new Promise((r) => setTimeout(r, 350));
+      } catch (error) {
+        console.error("[MOVA] Collection could not be loaded:", error);
+        if (mounted) setCollectionError(true);
+      } finally {
         if (mounted) setLoading(false);
       }
     })();
@@ -135,6 +140,17 @@ export function Shop() {
     (filters.price[1] < 1000 ? 1 : 0);
 
   const showFeaturedSpan = filters.categories.length === 0 && sort === "featured";
+
+  if (collectionError) {
+    return (
+      <div className="pt-32">
+        <ErrorState
+          title="This collection is temporarily unavailable"
+          body="We couldn’t reach the live collection. Please try again in a moment."
+        />
+      </div>
+    );
+  }
 
   const headerTitle = collection
     ? collection.name
