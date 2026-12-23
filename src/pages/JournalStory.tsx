@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import type { EditorialStory } from "@/lib/types";
 import { BRAND } from "@/lib/brand";
-import { EDITORIALS, getStory } from "@/lib/data/editorials";
+import { apiFetchStories, apiFetchStory } from "@/lib/services/api";
 import { getProductById } from "@/lib/data/products";
 import { ProductCard } from "@/components/ui/ProductCard";
 import { SmartImage } from "@/components/ui/SmartImage";
@@ -12,14 +12,42 @@ import { IconArrow } from "@/components/ui/icons";
 
 export function JournalStory() {
   const { slug } = useParams();
-  const [story, setStory] = useState<EditorialStory | null>(() => getStory(slug ?? "") ?? null);
+  const [story, setStory] = useState<EditorialStory | null>(null);
+  const [stories, setStories] = useState<EditorialStory[]>([]);
   const [failed, setFailed] = useState(false);
+  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    setStory(getStory(slug ?? "") ?? null);
-    setFailed(!getStory(slug ?? ""));
+    let active = true;
+    setLoading(true);
+    setFailed(false);
     window.scrollTo({ top: 0 });
+    Promise.all([apiFetchStory(slug ?? ""), apiFetchStories()])
+      .then(([current, allStories]) => {
+        if (!active) return;
+        setStory(current);
+        setStories(allStories);
+        setFailed(!current);
+      })
+      .catch((error) => {
+        console.error("[MOVA] Journal story could not be loaded:", error);
+        if (!active) return;
+        setStory(null);
+        setStories([]);
+        setFailed(true);
+      })
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
   }, [slug]);
+
+  if (loading) {
+    return (
+      <div className="mx-auto max-w-3xl px-5 pb-24 pt-40 text-center">
+        <p className="label-luxe text-espresso/50">The {BRAND.name} Journal</p>
+        <p className="mt-8 text-sm font-light text-espresso/55" role="status">Opening this story…</p>
+      </div>
+    );
+  }
 
   if (failed || !story) {
     return (
@@ -32,7 +60,8 @@ export function JournalStory() {
     );
   }
 
-  const next = EDITORIALS[(EDITORIALS.findIndex((s) => s.id === story.id) + 1) % EDITORIALS.length];
+  const currentIndex = stories.findIndex((item) => item.id === story.id);
+  const next = stories.length > 1 ? stories[(currentIndex + 1) % stories.length] : null;
   const products = (story.productIds ?? [])
     .map((id) => getProductById(id))
     .filter(Boolean);
@@ -114,18 +143,20 @@ export function JournalStory() {
       )}
 
       {/* Next story */}
-      <Link
-        to={`/journal/${next.slug}`}
-        className="group flex items-center justify-between border-t border-line px-5 py-14 md:px-10"
-      >
-        <div>
-          <p className="label-caps text-espresso/45">Next · {next.number}</p>
-          <p className="serif mt-2 text-2xl font-medium text-espresso transition-colors group-hover:text-bronze md:text-3xl">
-            {next.title}
-          </p>
-        </div>
-        <IconArrow className="h-6 w-6 text-espresso/40 transition-all duration-500 group-hover:translate-x-2 group-hover:text-bronze" />
-      </Link>
+      {next && (
+        <Link
+          to={`/journal/${next.slug}`}
+          className="group flex items-center justify-between border-t border-line px-5 py-14 md:px-10"
+        >
+          <div>
+            <p className="label-caps text-espresso/45">Next · {next.number}</p>
+            <p className="serif mt-2 text-2xl font-medium text-espresso transition-colors group-hover:text-bronze md:text-3xl">
+              {next.title}
+            </p>
+          </div>
+          <IconArrow className="h-6 w-6 text-espresso/40 transition-all duration-500 group-hover:translate-x-2 group-hover:text-bronze" />
+        </Link>
+      )}
     </article>
   );
 }
