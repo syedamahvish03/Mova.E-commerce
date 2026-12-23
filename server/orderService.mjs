@@ -34,7 +34,7 @@ export function readCommerceConfig({ requireCod = false } = {}) {
     throw new HttpError(503, "STORE_BRAND_CODE must be 2–12 uppercase letters, numbers, hyphens, or underscores.");
   }
   if (currency !== "EUR") {
-    throw new HttpError(503, "The current catalogue is priced in EUR. Configure a currency conversion strategy before accepting another currency.");
+    throw new HttpError(503, "STORE_CURRENCY must remain EUR while the catalogue and order settlement are EUR.");
   }
 
   const allowedCountries = requiredEnv("ALLOWED_SHIPPING_COUNTRIES")
@@ -93,10 +93,19 @@ export function readCommerceConfig({ requireCod = false } = {}) {
     }
   }
 
-  const taxRateBpsRaw = requiredEnv("TAX_RATE_BPS");
-  const taxRateBps = Number(taxRateBpsRaw);
-  if (!/^\d+$/.test(taxRateBpsRaw) || !Number.isInteger(taxRateBps) || taxRateBps < 0 || taxRateBps > 10000) {
-    throw new HttpError(503, "TAX_RATE_BPS must be an integer from 0 to 10000.");
+  const countryCurrencies = parseJsonEnv("COUNTRY_CURRENCY_MAP_JSON", {});
+  if (!countryCurrencies || typeof countryCurrencies !== "object" || Array.isArray(countryCurrencies)) {
+    throw new HttpError(503, "COUNTRY_CURRENCY_MAP_JSON must be a JSON object.");
+  }
+  for (const country of allowedCountries) {
+    if (!/^[A-Z]{3}$/.test(String(countryCurrencies[country] ?? ""))) {
+      throw new HttpError(503, `COUNTRY_CURRENCY_MAP_JSON must define a three-letter currency for ${country}.`);
+    }
+  }
+  for (const [country, code] of Object.entries(countryCurrencies)) {
+    if (!allowedCountries.includes(country) || !/^[A-Z]{3}$/.test(String(code))) {
+      throw new HttpError(503, `COUNTRY_CURRENCY_MAP_JSON contains invalid settings for ${country}.`);
+    }
   }
 
   const codValue = process.env.COD_ENABLED;
@@ -104,7 +113,39 @@ export function readCommerceConfig({ requireCod = false } = {}) {
     throw new HttpError(503, "COD_ENABLED must be either true or false.");
   }
   const codEnabled = codValue === "true";
+  const codAllowedCountries = (process.env.COD_ALLOWED_COUNTRIES ?? "")
+    .split(",").map((value) => value.trim().toUpperCase()).filter(Boolean);
+  if (new Set(codAllowedCountries).size !== codAllowedCountries.length ||
+      codAllowedCountries.some((country) => !allowedCountries.includes(country))) {
+    throw new HttpError(503, "COD_ALLOWED_COUNTRIES must contain unique countries from ALLOWED_SHIPPING_COUNTRIES.");
+  }
+  if (codEnabled && codAllowedCountries.length === 0) {
+    throw new HttpError(503, "COD_ALLOWED_COUNTRIES must list at least one verified COD destination when COD_ENABLED=true.");
+  }
   if (requireCod && !codEnabled) throw new HttpError(503, "Cash on delivery is not enabled for this store.");
+
+  const countryDeliveryEstimates = parseJsonEnv("COUNTRY_DELIVERY_ESTIMATES_JSON", {});
+  if (!countryDeliveryEstimates || typeof countryDeliveryEstimates !== "object" || Array.isArray(countryDeliveryEstimates)) {
+    throw new HttpError(503, "COUNTRY_DELIVERY_ESTIMATES_JSON must be a JSON object.");
+  }
+  for (const country of allowedCountries) {
+    const estimate = countryDeliveryEstimates[country];
+    if (!estimate || typeof estimate !== "object" || Array.isArray(estimate) ||
+        ["standard", "express"].some((method) => typeof estimate[method] !== "string" || !estimate[method].trim())) {
+      throw new HttpError(503, `COUNTRY_DELIVERY_ESTIMATES_JSON must define standard and express estimates for ${country}.`);
+    }
+  }
+  for (const country of Object.keys(countryDeliveryEstimates)) {
+    if (!allowedCountries.includes(country)) {
+      throw new HttpError(503, `COUNTRY_DELIVERY_ESTIMATES_JSON contains an unapproved country: ${country}.`);
+    }
+  }
+
+  const taxRateBpsRaw = requiredEnv("TAX_RATE_BPS");
+  const taxRateBps = Number(taxRateBpsRaw);
+  if (!/^\d+$/.test(taxRateBpsRaw) || !Number.isInteger(taxRateBps) || taxRateBps < 0 || taxRateBps > 10000) {
+    throw new HttpError(503, "TAX_RATE_BPS must be an integer from 0 to 10000.");
+  }
 
   const promoCodes = parseJsonEnv("PROMO_CODES_JSON", {});
   if (!promoCodes || typeof promoCodes !== "object" || Array.isArray(promoCodes)) {
@@ -135,9 +176,70 @@ export function readCommerceConfig({ requireCod = false } = {}) {
     countryShippingRates,
     taxRateBps,
     countryTaxRateBps,
+    countryCurrencies,
+    countryDeliveryEstimates,
     codEnabled,
+    codAllowedCountries,
     promoCodes,
     deliveryEstimates,
+  };
+}
+
+const FX_CACHE_TTL_MS = 6 * 60 * 60 * 1000;
+let fxCache = { rates: {}, date: "", fetchedAt: 0 };
+
+async function addDisplayCurrency(quote, country, currency) {
+  if (currency === "EUR") {
+    return {
+      ...quote,
+      displayCurrency: "EUR",
+      displayRate: 1,
+      displayRateDate: null,
+      displayConversionAvailable: true,
+      codAvailable: false,
+    };
+  }
+  let rate = Number(fxCache.rates[currency]);
+  let rateDate = fxCache.date;
+  if (!rate || Date.now() - fxCache.fetchedAt > FX_CACHE_TTL_MS) {
+    try {
+      const response = await fetch(`https://api.frankfurter.dev/v1/latest?base=EUR&symbols=${encodeURIComponent(currency)}`, {
+        signal: AbortSignal.timeout(5000),
+        headers: { Accept: "application/json" },
+      });
+      if (!response.ok) throw new Error("FX reference service unavailable.");
+      const payload = await response.json();
+      const fetchedRate = Number(payload?.rates?.[currency]);
+      if (!Number.isFinite(fetchedRate) || fetchedRate <= 0 || payload?.base !== "EUR" || !/^\\d{4}-\\d{2}-\\d{2}$/.test(String(payload?.date ?? ""))) {
+        throw new Error("FX reference response was invalid.");
+      }
+      fxCache = { rates: { ...fxCache.rates, [currency]: fetchedRate }, date: payload.date, fetchedAt: Date.now() };
+      rate = fetchedRate;
+      rateDate = payload.date;
+    } catch {
+      rate = 0;
+    }
+  }
+  const available = Number.isFinite(rate) && rate > 0;
+  const displayRate = available ? rate : 1;
+  const displayCurrency = available ? currency : "EUR";
+  const convert = (amount) => {
+    const converted = amount * displayRate;
+    const digits = new Intl.NumberFormat("en", { style: "currency", currency: displayCurrency }).resolvedOptions().maximumFractionDigits;
+    const factor = 10 ** digits;
+    return Math.round((converted + Number.EPSILON) * factor) / factor;
+  };
+  return {
+    ...quote,
+    displayCurrency,
+    displayRate,
+    displayRateDate: available ? rateDate : null,
+    displayConversionAvailable: available,
+    displaySubtotal: convert(quote.subtotal),
+    displayDiscount: convert(quote.discount),
+    displayShipping: convert(quote.shipping),
+    displayTax: convert(quote.tax),
+    displayTotal: convert(quote.total),
   };
 }
 
@@ -286,7 +388,7 @@ function computeQuote(input, products, config) {
     tax: taxCents / 100,
     total: totalCents / 100,
     currency: config.currency,
-    deliveryEstimate: String(config.deliveryEstimates[input.shippingMethod] ?? "Delivery estimate to be confirmed"),
+    deliveryEstimate: String(config.countryDeliveryEstimates[input.shippingAddress.country][input.shippingMethod]),
   };
 }
 
@@ -304,12 +406,16 @@ export async function createCheckoutQuote(db, body) {
   const input = validateCheckoutInput(body);
   const config = readCommerceConfig();
   const products = await readProducts(db, input.items);
-  return computeQuote(input, products, config);
+  const quote = computeQuote(input, products, config);
+  return addDisplayCurrency(quote, input.shippingAddress.country, config.countryCurrencies[input.shippingAddress.country]);
 }
 
 export async function createCashOnDeliveryOrder({ db, uid, email, body, idempotencyKey }) {
   const input = validateCheckoutInput(body);
   const config = readCommerceConfig({ requireCod: true });
+  if (!config.codAllowedCountries.includes(input.shippingAddress.country)) {
+    throw new HttpError(400, "Cash on delivery is not available for the selected destination.");
+  }
   if (!/^[A-Za-z0-9_-]{12,100}$/.test(String(idempotencyKey ?? ""))) {
     throw new HttpError(400, "A valid Idempotency-Key header is required.");
   }
