@@ -58,10 +58,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           return;
         }
         const profile = identityProfile(identity);
-        await syncCustomerProfile(identity);
         setUser(profile);
-        setAccountId(identity.uid);
+        setAccountId(identity.uid, { email: profile.email, firstName: profile.firstName, lastName: profile.lastName });
         updateProfile({ email: profile.email, firstName: profile.firstName, lastName: profile.lastName });
+        void syncCustomerProfile(identity).catch(() => undefined);
       } catch {
         setUser(null);
         setAccountId(null);
@@ -83,15 +83,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     try {
       const profile = await authenticateIdentity(email.trim(), password);
       const identity = firebaseAuth?.currentUser;
-      if (identity) await syncCustomerProfile(identity);
       if (identity && await hasStaffClaim(identity)) {
         await signOutIdentity();
         setAccountId(null);
         return { ok: false, errors: { general: "Staff accounts must use the private atelier sign-in." } };
       }
       setUser(profile);
-      setAccountId(profile.uid);
+      setAccountId(profile.uid, { email: profile.email, firstName: profile.firstName, lastName: profile.lastName });
       updateProfile({ email: profile.email, firstName: profile.firstName, lastName: profile.lastName });
+      if (identity) void syncCustomerProfile(identity).catch(() => undefined);
       return { ok: true, user: profile };
     } catch (error) {
       return { ok: false, errors: { general: identityErrorMessage(error) } };
@@ -111,10 +111,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
     try {
       const profile = await createIdentity(input.email.trim(), input.password, input.firstName, input.lastName);
-      if (firebaseAuth?.currentUser) await syncCustomerProfile(firebaseAuth.currentUser);
+      const identity = firebaseAuth?.currentUser;
       setUser(profile);
-      setAccountId(profile.uid);
+      setAccountId(profile.uid, { email: profile.email, firstName: profile.firstName, lastName: profile.lastName });
       updateProfile({ email: profile.email, firstName: profile.firstName, lastName: profile.lastName });
+      if (identity) void syncCustomerProfile(identity).catch(() => undefined);
       return { ok: true, user: profile };
     } catch (error) {
       return { ok: false, errors: { general: identityErrorMessage(error) } };
