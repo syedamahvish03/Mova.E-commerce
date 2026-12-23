@@ -4,7 +4,7 @@ import type { SearchResults } from "@/lib/types";
 import { apiSearchCatalog } from "@/lib/services/api";
 import { ProductCard } from "@/components/ui/ProductCard";
 import { SmartImage } from "@/components/ui/SmartImage";
-import { SkeletonGrid } from "@/components/ui/states";
+import { ErrorState, SkeletonGrid } from "@/components/ui/states";
 import { Reveal } from "@/components/ui/Reveal";
 import { IconArrowUpRight, IconSpark } from "@/components/ui/icons";
 import { categoryLabel } from "@/lib/format";
@@ -14,16 +14,26 @@ export function SearchPage() {
   const q = params.get("q") ?? "";
   const [results, setResults] = useState<SearchResults | null>(null);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
 
   useEffect(() => {
     let mounted = true;
     setLoading(true);
-    apiSearchCatalog(q).then((r) => {
-      if (mounted) {
-        setResults(r);
-        setLoading(false);
-      }
-    });
+    setLoadError(false);
+    apiSearchCatalog(q)
+      .then((r) => {
+        if (mounted) setResults(r);
+      })
+      .catch((error) => {
+        console.error("[MOVA] Search results could not be loaded:", error);
+        if (mounted) {
+          setResults(null);
+          setLoadError(true);
+        }
+      })
+      .finally(() => {
+        if (mounted) setLoading(false);
+      });
     return () => {
       mounted = false;
     };
@@ -49,7 +59,16 @@ export function SearchPage() {
         </div>
       )}
 
-      {!loading && results && (
+      {!loading && loadError && (
+        <div className="mt-14">
+          <ErrorState
+            title="Search is temporarily unavailable"
+            body="We couldn’t reach the live collection. Please try again in a moment."
+          />
+        </div>
+      )}
+
+      {!loading && !loadError && results && (
         <div className="mt-14 space-y-20">
           {/* Products */}
           {results.products.length > 0 ? (
