@@ -43,6 +43,9 @@ const slugify = (value: string) =>
 const vite = await createServer({
   configFile: "./vite.config.ts",
   server: { middlewareMode: true },
+  // This SSR-only loader does not need Vite's browser dependency optimizer.
+  // Disabling discovery prevents its background esbuild scan from racing server shutdown.
+  optimizeDeps: { noDiscovery: true, include: [] },
   appType: "custom",
   logLevel: "error",
 });
