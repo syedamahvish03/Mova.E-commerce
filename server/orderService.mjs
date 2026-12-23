@@ -215,7 +215,7 @@ async function addDisplayCurrency(quote, country, currency, config) {
       if (!response.ok) throw new Error("FX reference service unavailable.");
       const payload = await response.json();
       const fetchedRate = Number(payload?.rates?.[currency]);
-      if (!Number.isFinite(fetchedRate) || fetchedRate <= 0 || payload?.base !== "EUR" || !/^\\d{4}-\\d{2}-\\d{2}$/.test(String(payload?.date ?? ""))) {
+      if (!Number.isFinite(fetchedRate) || fetchedRate <= 0 || payload?.base !== "EUR" || !/^\d{4}-\d{2}-\d{2}$/.test(String(payload?.date ?? ""))) {
         throw new Error("FX reference response was invalid.");
       }
       fxCache = { rates: { ...fxCache.rates, [currency]: fetchedRate }, date: payload.date, fetchedAt: Date.now() };
