@@ -134,6 +134,7 @@ app.get("/health", async (_req, res) => {
       onlinePayments: false,
       cashOnDeliveryConfigured: commerceConfig?.codEnabled === true,
       currency: commerceConfig?.currency ?? null,
+      originCountry: commerceConfig?.originCountry ?? null,
       allowedCountries: commerceConfig?.allowedCountries ?? [],
       shippingRates: commerceConfig?.shippingRates ?? null,
       deliveryEstimates: commerceConfig?.deliveryEstimates ?? null,
