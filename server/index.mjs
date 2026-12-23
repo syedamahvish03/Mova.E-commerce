@@ -37,6 +37,14 @@ const { auth, db } = initializeFirebaseAdmin();
 const app = express();
 const port = Number(process.env.PORT ?? 8787);
 const isProduction = process.env.NODE_ENV === "production";
+
+// Codespaces and the intended hosting platforms sit behind a single trusted proxy.
+// Keep this configurable so deployments can match their actual proxy topology.
+const trustProxyHops = Number(process.env.TRUST_PROXY_HOPS ?? 1);
+if (!Number.isInteger(trustProxyHops) || trustProxyHops < 0 || trustProxyHops > 5) {
+  throw new Error("TRUST_PROXY_HOPS must be an integer between 0 and 5.");
+}
+app.set("trust proxy", trustProxyHops);
 const origins = (process.env.APP_ORIGINS ?? (isProduction ? "" : "http://localhost:5173"))
   .split(",")
   .map((origin) => origin.trim())
