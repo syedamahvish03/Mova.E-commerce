@@ -9,7 +9,7 @@ import {
   type ReactNode,
 } from "react";
 import type { BagItem, Order, Product, UserProfile } from "../lib/types";
-import { getProductById } from "../lib/data/products";
+import { useCatalogStore } from "@/store/catalogStore";
 import { isFirebaseConfigured } from "../lib/firebase";
 import { MOCK_ORDERS, MOCK_USER } from "../lib/data/mockClient";
 import {
@@ -136,6 +136,11 @@ export function ShopProvider({ children }: { children: ReactNode }) {
   const [hydratedAccountId, setHydratedAccountId] = useState<string | null>(null);
   const cloudSyncQueue = useRef<Promise<void>>(Promise.resolve());
   const [state, setState] = useState<PersistedState>(() => loadState(GUEST_STORAGE_KEY, false));
+  const catalogProducts = useCatalogStore((s) => s.products);
+  const getPublishedProduct = useCallback(
+    (productId: string) => catalogProducts.find((product) => product.id === productId && product.status === "published"),
+    [catalogProducts]
+  );
   const [toasts, setToasts] = useState<Toast[]>([]);
   const [overlays, setOverlays] = useState<Overlays>({
     searchOpen: false,
@@ -248,7 +253,7 @@ export function ShopProvider({ children }: { children: ReactNode }) {
 
   const addToBag = useCallback(
     (productId: string, colorId: string, size: string, qty = 1) => {
-      const product = getProductById(productId);
+      const product = getPublishedProduct(productId);
       if (!product) return;
       const key = `${productId}|${colorId}|${size}`;
       setState((s) => {
@@ -266,7 +271,7 @@ export function ShopProvider({ children }: { children: ReactNode }) {
         "success"
       );
     },
-    [pushToast]
+    [getPublishedProduct, pushToast]
   );
 
   const updateBagQty = useCallback((key: string, qty: number) => {
@@ -321,7 +326,7 @@ export function ShopProvider({ children }: { children: ReactNode }) {
 
   const moveSavedToBag = useCallback(
     (productId: string, size: string, colorId: string) => {
-      const product = getProductById(productId);
+      const product = getPublishedProduct(productId);
       if (!product) return;
       const key = `${productId}|${colorId}|${size}`;
       setState((s) => {
@@ -338,7 +343,7 @@ export function ShopProvider({ children }: { children: ReactNode }) {
       });
       pushToast("Back in your bag", `${product.name} · size ${size}`);
     },
-    [pushToast]
+    [getPublishedProduct, pushToast]
   );
 
   const removeSaved = useCallback((productId: string) => {
@@ -356,7 +361,7 @@ export function ShopProvider({ children }: { children: ReactNode }) {
 
   const toggleWishlist = useCallback(
     (productId: string) => {
-      const product = getProductById(productId);
+      const product = getPublishedProduct(productId);
       setState((s) => {
         const has = s.wishlist.includes(productId);
         return {
@@ -377,12 +382,12 @@ export function ShopProvider({ children }: { children: ReactNode }) {
         else pushToast("Removed from your collection", product.name, "neutral");
       }
     },
-    [pushToast, state.wishlist]
+    [getPublishedProduct, pushToast, state.wishlist]
   );
 
   const moveWishlistToBag = useCallback(
     (productId: string, size: string, colorId: string) => {
-      const product = getProductById(productId);
+      const product = getPublishedProduct(productId);
       if (!product) return;
       const key = `${productId}|${colorId}|${size}`;
       setState((s) => {
@@ -399,7 +404,7 @@ export function ShopProvider({ children }: { children: ReactNode }) {
       });
       pushToast("Moved to your bag", `${product.name} · size ${size}`);
     },
-    [pushToast]
+    [getPublishedProduct, pushToast]
   );
 
   const isWishlisted = useCallback(
@@ -434,10 +439,10 @@ export function ShopProvider({ children }: { children: ReactNode }) {
   const bagSubtotal = useMemo(
     () =>
       state.bag.reduce((sum, i) => {
-        const p = getProductById(i.productId);
+        const p = getPublishedProduct(i.productId);
         return sum + (p ? p.price * i.qty : 0);
       }, 0),
-    [state.bag]
+    [state.bag, getPublishedProduct]
   );
 
   const value: ShopContextValue = {
@@ -477,5 +482,5 @@ export function useShop(): ShopContextValue {
 }
 
 export function useProduct(productId: string): Product | undefined {
-  return getProductById(productId);
+  return useCatalogStore((s) => s.products.find((product) => product.id === productId && product.status === "published"));
 }
