@@ -10,10 +10,12 @@ service cloud.firestore {
       return signedIn() && request.auth.uid == uid;
     }
 
-    // A profile email may only match the email claim issued by Firebase Auth.
-    function emailMatchesIdentity() {
-      return !request.resource.data.keys().hasAny(["email"])
-        || request.resource.data.email == request.auth.token.email;
+    // Identity fields may only match the signed-in Firebase principal.
+    function customerIdentityMatches() {
+      return (!request.resource.data.keys().hasAny(["email"])
+          || request.resource.data.email == request.auth.token.email)
+        && (!request.resource.data.keys().hasAny(["uid"])
+          || request.resource.data.uid == request.auth.uid);
     }
 
     function isBrandAdmin() {
@@ -49,13 +51,13 @@ service cloud.firestore {
     // Customer-owned records. Customers cannot grant roles or alter staff claims.
     match /users/{uid} {
       allow create: if isOwner(uid)
-        && emailMatchesIdentity()
+        && customerIdentityMatches()
         && !request.resource.data.keys().hasAny(["role", "roles", "brandAdmin", "developer"]);
       allow read: if isOwner(uid) || isBrandAdmin();
       allow update: if isOwner(uid)
         && emailMatchesIdentity()
         && !request.resource.data.diff(resource.data).affectedKeys()
-          .hasAny(["role", "roles", "brandAdmin", "developer", "uid"]);
+          .hasAny(["role", "roles", "brandAdmin", "developer"]);
       allow delete: if false;
 
       match /addresses/{addressId} {
