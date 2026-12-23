@@ -1,7 +1,6 @@
 import { Link, useNavigate } from "react-router-dom";
 import { AnimatePresence, motion } from "framer-motion";
 import { useShop } from "@/store/ShopContext";
-import { getProductById } from "@/lib/data/products";
 import { useCatalogStore } from "@/store/catalogStore";
 import { estimateDelivery, formatPrice } from "@/lib/format";
 import { SmartImage } from "@/components/ui/SmartImage";
@@ -27,10 +26,11 @@ export function BagDrawer() {
   };
 
   const storeProducts = useCatalogStore((s) => s.products);
-  const recommendations = storeProducts
+  const publishedProducts = storeProducts.filter((product) => product.status === "published");
+  const unavailableItems = bag.filter((item) => !publishedProducts.some((product) => product.id === item.productId));
+  const recommendations = publishedProducts
     .filter(
       (p) =>
-        p.status === "published" &&
         !bag.some((i) => i.productId === p.id) &&
         (p.isSignature || p.isNew)
     )
@@ -87,8 +87,13 @@ export function BagDrawer() {
                 <div className="flex-1 overflow-y-auto px-6 py-6">
                   <ul className="space-y-7">
                     {bag.map((item) => {
-                      const p = getProductById(item.productId);
-                      if (!p) return null;
+                      const p = publishedProducts.find((product) => product.id === item.productId);
+                      if (!p) return (
+                        <li key={item.key} className="flex items-center justify-between gap-3 border border-amber-700/25 bg-amber-50/60 p-3 text-[12px] text-espresso/75">
+                          <span>This item is no longer available. Remove it to continue.</span>
+                          <button type="button" onClick={() => removeFromBag(item.key)} className="shrink-0 underline underline-offset-4">Remove</button>
+                        </li>
+                      );
                       const color = p.colors.find((c) => c.id === item.colorId);
                       return (
                         <motion.li
@@ -214,7 +219,8 @@ export function BagDrawer() {
                   </p>
                   <button
                     onClick={goCheckout}
-                    className="mt-5 w-full bg-espresso py-4 text-[11px] font-medium uppercase tracking-[0.24em] text-ivory transition-colors duration-500 hover:bg-bark"
+                    disabled={unavailableItems.length > 0}
+                    className="mt-5 w-full bg-espresso py-4 text-[11px] font-medium uppercase tracking-[0.24em] text-ivory transition-colors duration-500 hover:bg-bark disabled:cursor-not-allowed disabled:opacity-40"
                   >
                     Proceed to checkout
                   </button>
