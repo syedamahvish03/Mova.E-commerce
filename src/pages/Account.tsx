@@ -78,7 +78,10 @@ export function Account() {
         </div>
       )}
 
-      <div className="mt-10 grid gap-12 lg:grid-cols-[220px_1fr]">
+      <div className={cn(
+        "mt-10 grid gap-12 lg:grid-cols-[220px_1fr]",
+        (syncStatus === "loading" || syncStatus === "error") && "pointer-events-none opacity-60"
+      )}>
         {/* Nav */}
         <nav className="thin-scroll -mx-5 overflow-x-auto px-5 lg:mx-0 lg:px-0" aria-label="Account sections">
           <div className="flex gap-6 lg:flex-col lg:gap-1">
