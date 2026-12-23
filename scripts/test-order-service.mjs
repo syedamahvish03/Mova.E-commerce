@@ -5,6 +5,7 @@ import {
   createCheckoutQuote,
   HttpError,
   updateOrderStatus,
+  readCommerceConfig,
 } from "../server/orderService.mjs";
 
 process.env.STORE_CURRENCY = "EUR";
@@ -323,4 +324,63 @@ test("COD order creation requires a valid idempotency key", async () => {
     }),
     (error) => error instanceof HttpError && error.status === 400,
   );
+});
+
+
+test("commerce configuration rejects malformed countries, rates and toggles", () => {
+  const keys = [
+    "ALLOWED_SHIPPING_COUNTRIES",
+    "SHIPPING_RATES_JSON",
+    "COD_ENABLED",
+    "DELIVERY_ESTIMATES_JSON",
+  ];
+  const previous = Object.fromEntries(keys.map((key) => [key, process.env[key]]));
+
+  try {
+    process.env.ALLOWED_SHIPPING_COUNTRIES = "IND";
+    assert.throws(
+      () => readCommerceConfig(),
+      (error) => error instanceof HttpError && error.status === 503,
+    );
+
+    process.env.ALLOWED_SHIPPING_COUNTRIES = "IN,IN";
+    assert.throws(
+      () => readCommerceConfig(),
+      (error) => error instanceof HttpError && error.status === 503,
+    );
+
+    process.env.ALLOWED_SHIPPING_COUNTRIES = "IN";
+    process.env.SHIPPING_RATES_JSON = JSON.stringify({ standard: -1, express: 15 });
+    assert.throws(
+      () => readCommerceConfig(),
+      (error) => error instanceof HttpError && error.status === 503,
+    );
+
+    process.env.SHIPPING_RATES_JSON = JSON.stringify({ standard: 5, express: 15 });
+    process.env.COD_ENABLED = "yes";
+    assert.throws(
+      () => readCommerceConfig(),
+      (error) => error instanceof HttpError && error.status === 503,
+    );
+
+    process.env.COD_ENABLED = "true";
+    process.env.DELIVERY_ESTIMATES_JSON = JSON.stringify({ standard: "", express: "1–2 days" });
+    assert.throws(
+      () => readCommerceConfig(),
+      (error) => error instanceof HttpError && error.status === 503,
+    );
+  } finally {
+    for (const key of keys) {
+      if (previous[key] === undefined) delete process.env[key];
+      else process.env[key] = previous[key];
+    }
+  }
+});
+
+test("commerce configuration normalizes valid shipping rates and preserves explicit COD state", () => {
+  const config = readCommerceConfig();
+  assert.deepEqual(config.allowedCountries, ["IN"]);
+  assert.deepEqual(config.shippingRates, { standard: 5, express: 15 });
+  assert.equal(config.codEnabled, true);
+  assert.equal(config.currency, "EUR");
 });
