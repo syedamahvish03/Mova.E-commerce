@@ -289,7 +289,7 @@ export function ShopProvider({ children }: { children: ReactNode }) {
     // Coalesce rapid cart and browsing changes into one Firestore sync.
     const timer = window.setTimeout(() => {
       const syncTask = cloudSyncQueue.current.catch(() => undefined).then(async () => {
-        if (accountIdRef.current !== uid) return;
+        if (accountIdRef.current !== uid || syncGenerationRef.current !== generation) return;
         await Promise.all([
           replaceCustomerRecords(uid, "cart", bagSnapshot),
           replaceCustomerRecords(uid, "wishlist", wishlistSnapshot),
