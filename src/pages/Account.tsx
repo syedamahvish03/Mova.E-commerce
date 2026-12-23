@@ -49,8 +49,8 @@ export function Account() {
             Good {new Date().getHours() < 12 ? "morning" : new Date().getHours() < 18 ? "afternoon" : "evening"}, {profile.firstName}.
           </h1>
           <p className="mt-4 max-w-lg text-[13.5px] font-light leading-relaxed text-espresso/55">
-            Your profile, preferences, orders and saved pieces — kept on this device
-            for now, and synced to your client account in the next phase.
+            Your profile, preferences, saved pieces and order history — securely
+            associated with your client account.
           </p>
         </div>
       </Reveal>
@@ -444,7 +444,7 @@ function SizesSection() {
 function AddressesSection() {
   const { profile, updateProfile, pushToast } = useShop();
   const [adding, setAdding] = useState(false);
-  const [form, setForm] = useState({ label: "", firstName: "", lastName: "", street: "", city: "", postal: "", country: "Portugal", phone: "" });
+  const [form, setForm] = useState({ label: "", firstName: "", lastName: "", street: "", city: "", postal: "", country: "", phone: "" });
 
   return (
     <section className="max-w-2xl">
@@ -494,7 +494,7 @@ function AddressesSection() {
                     ],
                   });
                   setAdding(false);
-                  setForm({ label: "", firstName: "", lastName: "", street: "", city: "", postal: "", country: "Portugal", phone: "" });
+                  setForm({ label: "", firstName: "", lastName: "", street: "", city: "", postal: "", country: "", phone: "" });
                   pushToast("Address added", undefined, "neutral");
                 }}
                 className="bg-espresso px-7 py-3.5 text-[11px] uppercase tracking-[0.22em] text-ivory hover:bg-bark"
