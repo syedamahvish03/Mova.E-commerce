@@ -12,6 +12,7 @@ export interface CommerceHealth {
   commerceConfigurationError?: string;
   cashOnDeliveryConfigured: boolean;
   currency: string | null;
+  originCountry: string | null;
   allowedCountries: string[];
   shippingRates: { standard: number; express: number } | null;
   deliveryEstimates: { standard?: string; express?: string } | null;
