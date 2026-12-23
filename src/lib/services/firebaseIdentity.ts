@@ -8,7 +8,7 @@ import {
   updateProfile,
   type User,
 } from "firebase/auth";
-import { doc, serverTimestamp, setDoc } from "firebase/firestore";
+import { doc, getDoc, serverTimestamp, setDoc } from "firebase/firestore";
 import { firebaseAuth, firestore } from "../firebase";
 
 export interface IdentityProfile {
@@ -53,14 +53,20 @@ export async function signOutIdentity(): Promise<void> {
  */
 export async function syncCustomerProfile(user: User): Promise<void> {
   if (!firestore || !user.email) return;
+  const profileRef = doc(firestore, "users", user.uid);
+  const existing = await getDoc(profileRef);
+  const existingData = existing.exists() ? existing.data() : {};
   const profile = identityProfile(user);
+
   await setDoc(
-    doc(firestore, "users", user.uid),
+    profileRef,
     {
       uid: user.uid,
       email: user.email,
-      firstName: profile.firstName,
-      lastName: profile.lastName,
+      // Firebase displayName is only an initial value. Never overwrite a
+      // customer's saved Firestore names during a later sign-in.
+      firstName: typeof existingData.firstName === "string" ? existingData.firstName : profile.firstName,
+      lastName: typeof existingData.lastName === "string" ? existingData.lastName : profile.lastName,
       updatedAt: serverTimestamp(),
     },
     { merge: true }
