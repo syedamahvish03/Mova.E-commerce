@@ -27,7 +27,14 @@ export function Wishlist() {
   const publishedProducts = useMemo(() => storeProducts.filter((p) => p.status === "published"), [storeProducts]);
 
   useEffect(() => {
-    apiSuggestionsForWishlist(wishlist).then(setSuggestions);
+    let active = true;
+    apiSuggestionsForWishlist(wishlist)
+      .then((items) => { if (active) setSuggestions(items); })
+      .catch((error) => {
+        console.error("[MOVA] Wishlist recommendations could not be loaded:", error);
+        if (active) setSuggestions([]);
+      });
+    return () => { active = false; };
   }, [wishlist]);
 
   const items = useMemo(
