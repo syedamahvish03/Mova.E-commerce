@@ -142,6 +142,7 @@ export function ShopProvider({ children }: { children: ReactNode }) {
   const [syncStatus, setSyncStatus] = useState<CustomerSyncStatus>("guest");
   const [syncError, setSyncError] = useState("");
   const [syncRevision, setSyncRevision] = useState(0);
+  const [syncRetryRevision, setSyncRetryRevision] = useState(0);
   const accountIdRef = useRef<string | null>(null);
   const cloudSyncQueue = useRef<Promise<void>>(Promise.resolve());
   const [state, setState] = useState<PersistedState>(() => loadState(GUEST_STORAGE_KEY, false));
@@ -170,12 +171,18 @@ export function ShopProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const retryCustomerSync = useCallback(() => {
-    if (!accountIdRef.current) return;
-    setHydratedAccountId(null);
+    const uid = accountIdRef.current;
+    if (!uid) return;
     setSyncError("");
+    if (hydratedAccountId === uid) {
+      setSyncStatus("saving");
+      setSyncRetryRevision((revision) => revision + 1);
+      return;
+    }
+    setHydratedAccountId(null);
     setSyncStatus("loading");
     setSyncRevision((revision) => revision + 1);
-  }, []);
+  }, [hydratedAccountId]);
 
   useEffect(() => {
     const nextKey = accountId ? `${STORAGE_KEY}:customer:${accountId}` : GUEST_STORAGE_KEY;
@@ -269,7 +276,7 @@ export function ShopProvider({ children }: { children: ReactNode }) {
         setSyncError("Some changes could not be saved to your account. Check your connection and use Retry sync. Your account data has not been copied to this device.");
       }
     });
-  }, [accountId, hydratedAccountId, state.bag, state.wishlist, state.savedForLater, state.profile]);
+  }, [accountId, hydratedAccountId, syncRetryRevision, state.bag, state.wishlist, state.savedForLater, state.profile]);
   const setOverlay = useCallback((key: keyof Overlays, open: boolean) => {
     setOverlays((o) => ({ ...o, [key]: open }));
   }, []);
