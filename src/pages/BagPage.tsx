@@ -1,7 +1,6 @@
 import { useMemo } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { AnimatePresence, motion } from "framer-motion";
-import { getProductById } from "@/lib/data/products";
 import { useShop } from "@/store/ShopContext";
 import { useCatalogStore } from "@/store/catalogStore";
 import { ProductCard } from "@/components/ui/ProductCard";
@@ -26,6 +25,10 @@ export function BagPage() {
   const navigate = useNavigate();
 
   const storeProducts = useCatalogStore((s) => s.products);
+  const publishedProducts = useMemo(
+    () => storeProducts.filter((product) => product.status === "published"),
+    [storeProducts]
+  );
   const recs = useMemo(
     () =>
       storeProducts
@@ -78,7 +81,7 @@ export function BagPage() {
           <ul className="divide-y divide-line border-y border-line">
             <AnimatePresence>
               {bag.map((item) => {
-                const p = getProductById(item.productId);
+                const p = publishedProducts.find((product) => product.id === item.productId);
                 if (!p) return null;
                 const color = p.colors.find((c) => c.id === item.colorId);
                 return (
@@ -167,7 +170,7 @@ export function BagPage() {
               <p className="label-caps text-espresso/45">Saved for later</p>
               <ul className="mt-5 divide-y divide-line border-y border-line">
                 {savedForLater.map((id) => {
-                  const p = getProductById(id);
+                  const p = publishedProducts.find((product) => product.id === id);
                   if (!p) return null;
                   return (
                     <li key={id} className="flex items-center gap-5 py-5">
