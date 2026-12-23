@@ -41,6 +41,15 @@ export interface Product {
   gender: Gender;
   price: number;
   compareAtPrice?: number;
+  /** India compliance data; verify per SKU before live checkout. */
+  hsnCode?: string;
+  gstRateBps?: number;
+  indiaRetailPriceInr?: number;
+  /** Measured packed parcel dimensions, not unboxed product dimensions. */
+  packedWeightGrams?: number;
+  packedLengthCm?: number;
+  packedWidthCm?: number;
+  packedHeightCm?: number;
   colors: ProductColor[];
   sizes: string[];
   materials: string[];

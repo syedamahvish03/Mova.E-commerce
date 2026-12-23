@@ -37,6 +37,13 @@ interface FormState {
   collectionIds: string[];
   price: string;
   compareAt: string;
+  hsnCode: string;
+  gstRatePercent: string;
+  indiaRetailPriceInr: string;
+  packedWeightGrams: string;
+  packedLengthCm: string;
+  packedWidthCm: string;
+  packedHeightCm: string;
   materials: string[];
   colors: { id: string; name: string; hex: string }[];
   occasions: Occasion[];
@@ -63,6 +70,13 @@ const EMPTY: FormState = {
   collectionIds: [],
   price: "",
   compareAt: "",
+  hsnCode: "",
+  gstRatePercent: "",
+  indiaRetailPriceInr: "",
+  packedWeightGrams: "",
+  packedLengthCm: "",
+  packedWidthCm: "",
+  packedHeightCm: "",
   materials: [],
   colors: [{ id: "", name: "", hex: "#8a7354" }],
   occasions: [],
@@ -89,6 +103,13 @@ const fromProduct = (p: AdminProduct): FormState => ({
   collectionIds: [],
   price: String(p.price),
   compareAt: p.compareAtPrice ? String(p.compareAtPrice) : "",
+  hsnCode: p.hsnCode ?? "",
+  gstRatePercent: p.gstRateBps === undefined ? "" : String(p.gstRateBps / 100),
+  indiaRetailPriceInr: p.indiaRetailPriceInr === undefined ? "" : String(p.indiaRetailPriceInr),
+  packedWeightGrams: p.packedWeightGrams === undefined ? "" : String(p.packedWeightGrams),
+  packedLengthCm: p.packedLengthCm === undefined ? "" : String(p.packedLengthCm),
+  packedWidthCm: p.packedWidthCm === undefined ? "" : String(p.packedWidthCm),
+  packedHeightCm: p.packedHeightCm === undefined ? "" : String(p.packedHeightCm),
   materials: [...p.materials],
   colors: p.colors.map((c) => ({ ...c })),
   occasions: [...p.occasions],
@@ -212,6 +233,11 @@ export function ProductForm() {
       }
     }
     if (form.images.length === 0) e.images = "Add at least one photograph.";
+    if (form.hsnCode.trim() && !/^\\d{4,8}$/.test(form.hsnCode.trim())) e.hsnCode = "Enter a 4–8 digit HSN code.";
+    if (form.gstRatePercent.trim() && (!Number.isFinite(Number(form.gstRatePercent)) || ![5, 18].includes(Number(form.gstRatePercent)))) e.gstRatePercent = "Use only the confirmed 5% or 18% footwear GST rate.";
+    if (form.indiaRetailPriceInr.trim() && (!Number.isFinite(Number(form.indiaRetailPriceInr)) || Number(form.indiaRetailPriceInr) <= 0)) e.indiaRetailPriceInr = "Enter a positive INR retail price.";
+    const parcelValues = [form.packedWeightGrams, form.packedLengthCm, form.packedWidthCm, form.packedHeightCm];
+    if (parcelValues.some(Boolean) && parcelValues.some((value) => !value.trim() || !Number.isFinite(Number(value)) || Number(value) <= 0)) e.parcel = "Enter all four positive packed-parcel measurements, or leave all blank.";
     if (form.materials.length === 0) e.materials = "Choose at least one material.";
     return e;
   };
@@ -274,6 +300,13 @@ export function ProductForm() {
       gender: form.gender,
       price: Math.round(Number(form.price)),
       compareAtPrice: form.compareAt ? Math.round(Number(form.compareAt)) : undefined,
+      hsnCode: form.hsnCode.trim() || undefined,
+      gstRateBps: form.gstRatePercent.trim() ? Math.round(Number(form.gstRatePercent) * 100) : undefined,
+      indiaRetailPriceInr: form.indiaRetailPriceInr.trim() ? Math.round(Number(form.indiaRetailPriceInr) * 100) / 100 : undefined,
+      packedWeightGrams: form.packedWeightGrams.trim() ? Number(form.packedWeightGrams) : undefined,
+      packedLengthCm: form.packedLengthCm.trim() ? Number(form.packedLengthCm) : undefined,
+      packedWidthCm: form.packedWidthCm.trim() ? Number(form.packedWidthCm) : undefined,
+      packedHeightCm: form.packedHeightCm.trim() ? Number(form.packedHeightCm) : undefined,
       colors,
       sizes: [...form.sizes].sort((a, b) => parseInt(a) - parseInt(b)),
       materials: form.materials,
@@ -576,10 +609,26 @@ export function ProductForm() {
 
         {/* Side column */}
         <div className="space-y-8">
-          <SectionCard title="Pricing" hint="Currency is EUR for all territories.">
+          <SectionCard title="Pricing" hint="Catalogue price is EUR. India retail price is entered separately in INR.">
             <div className="space-y-5">
               <AdminField label="Price (€)" type="number" value={form.price} onChange={(v) => set("price", v)} error={errors.price} placeholder="395" />
               <AdminField label="Compare-at price (€)" type="number" value={form.compareAt} onChange={(v) => set("compareAt", v)} error={errors.compareAt} hint="Optional — shown struck through." placeholder="460" />
+              <AdminField label="India retail price (₹, tax-inclusive)" type="number" value={form.indiaRetailPriceInr} onChange={(v) => set("indiaRetailPriceInr", v)} error={errors.indiaRetailPriceInr} hint="Optional until your India MRP is decided. Do not use an FX estimate as a legal selling price." placeholder="e.g. 7999" />
+            </div>
+          </SectionCard>
+
+          <SectionCard title="Tax & shipping data" hint="Enter only values verified for this exact SKU and its packed parcel.">
+            <div className="space-y-5">
+              <AdminField label="HSN code" value={form.hsnCode} onChange={(v) => set("hsnCode", v)} error={errors.hsnCode} hint="Leave blank until the correct footwear HSN is confirmed by your tax adviser." placeholder="4–8 digit code" />
+              <AdminField label="GST rate (%)" type="number" value={form.gstRatePercent} onChange={(v) => set("gstRatePercent", v)} error={errors.gstRatePercent} hint="Select only the rate confirmed for this SKU; do not infer it from material or product name." placeholder="e.g. 5 or 18" />
+              <div className="grid grid-cols-2 gap-3">
+                <AdminField label="Packed weight (g)" type="number" value={form.packedWeightGrams} onChange={(v) => set("packedWeightGrams", v)} error={errors.parcel} placeholder="Measured weight" />
+                <AdminField label="Packed length (cm)" type="number" value={form.packedLengthCm} onChange={(v) => set("packedLengthCm", v)} placeholder="Length" />
+                <AdminField label="Packed width (cm)" type="number" value={form.packedWidthCm} onChange={(v) => set("packedWidthCm", v)} placeholder="Width" />
+                <AdminField label="Packed height (cm)" type="number" value={form.packedHeightCm} onChange={(v) => set("packedHeightCm", v)} placeholder="Height" />
+              </div>
+              {errors.parcel && <p role="alert" className="text-[11.5px] text-[#8a4030]">{errors.parcel}</p>}
+              <p className="text-[11.5px] font-light text-espresso/50">Use the complete packed shoe box measurements. Carrier billing may use volumetric weight. These fields do not yet activate shipping or tax calculation.</p>
             </div>
           </SectionCard>
 
