@@ -3,7 +3,6 @@ import { Link, useParams } from "react-router-dom";
 import { AnimatePresence, motion } from "framer-motion";
 import type { Product } from "@/lib/types";
 import { BRAND } from "@/lib/brand";
-import { byCategory } from "@/lib/data/products";
 import { useCatalogStore } from "@/store/catalogStore";
 import { apiFetchProduct, apiBecauseYouViewed } from "@/lib/services/api";
 import { useShop } from "@/store/ShopContext";
@@ -32,6 +31,7 @@ export function ProductDetail() {
   const [error, setError] = useState(false);
   const { touchRecentlyViewed, recentlyViewed } = useShop();
   const [becauseViewed, setBecauseViewed] = useState<Product[]>([]);
+  const publishedProducts = useCatalogStore((s) => s.products.filter((p) => p.status === "published"));
 
   useEffect(() => {
     let mounted = true;
@@ -82,7 +82,7 @@ export function ProductDetail() {
       <ProductStory product={product} />
       <CraftBand />
       <CompleteTheLook product={product} />
-      <RelatedRail title="In the same family" pool={byCategory(product.category).filter((p) => p.id !== product.id)} />
+      <RelatedRail title="In the same family" pool={publishedProducts.filter((p) => p.category === product.category && p.id !== product.id)} />
       <RelatedRail
         title="Because you viewed…"
         pool={becauseViewed.filter((p) => p.id !== product.id).slice(0, 4)}
