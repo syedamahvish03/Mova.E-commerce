@@ -337,9 +337,9 @@ export const apiForYou = async (
   profile: UserProfile,
   exclude: string[] = []
 ): Promise<Product[]> => {
-  await delay(260);
+  const products = await apiFetchProducts();
   const { categories, colors, styles } = profile.preferences;
-  const scored = getLiveProducts().filter((p) => !exclude.includes(p.id))
+  const scored = products.filter((p) => !exclude.includes(p.id))
     .map((p) => {
       let score = 0;
       if (categories.includes(p.category)) score += 3;
