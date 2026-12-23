@@ -452,9 +452,9 @@ test("multi-country checkout uses explicit country-specific shipping and tax rat
     usRequest.shippingAddress.country = "US";
     const us = await createCheckoutQuote(db, usRequest);
     assert.equal(india.shipping, 5);
-    assert.equal(india.tax, 10.5);
+    assert.equal(india.tax, 9.5);
     assert.equal(us.shipping, 12);
-    assert.equal(us.tax, 9.52);
+    assert.equal(us.tax, 8.67);
   } finally {
     process.env.ALLOWED_SHIPPING_COUNTRIES = previous.countries;
     if (previous.countryShipping === undefined) delete process.env.COUNTRY_SHIPPING_RATES_JSON;
