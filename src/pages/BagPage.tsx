@@ -30,7 +30,10 @@ export function BagPage() {
     [storeProducts]
   );
   const unavailableBagItems = useMemo(
-    () => bag.filter((item) => !publishedProducts.some((product) => product.id === item.productId)),
+    () => bag.filter((item) => {
+      const product = publishedProducts.find((candidate) => candidate.id === item.productId);
+      return !product || !product.sizes.includes(item.size) || !product.colors.some((color) => color.id === item.colorId);
+    }),
     [bag, publishedProducts]
   );
   const recs = useMemo(
