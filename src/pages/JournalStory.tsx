@@ -1,9 +1,8 @@
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import type { EditorialStory } from "@/lib/types";
+import type { EditorialStory, Product } from "@/lib/types";
 import { BRAND } from "@/lib/brand";
-import { apiFetchStories, apiFetchStory } from "@/lib/services/api";
-import { getProductById } from "@/lib/data/products";
+import { apiFetchProducts, apiFetchStories } from "@/lib/services/api";
 import { ProductCard } from "@/components/ui/ProductCard";
 import { SmartImage } from "@/components/ui/SmartImage";
 import { ErrorState } from "@/components/ui/states";
@@ -14,6 +13,7 @@ export function JournalStory() {
   const { slug } = useParams();
   const [story, setStory] = useState<EditorialStory | null>(null);
   const [stories, setStories] = useState<EditorialStory[]>([]);
+  const [catalogProducts, setCatalogProducts] = useState<Product[]>([]);
   const [failed, setFailed] = useState(false);
   const [loading, setLoading] = useState(true);
 
@@ -22,11 +22,13 @@ export function JournalStory() {
     setLoading(true);
     setFailed(false);
     window.scrollTo({ top: 0 });
-    Promise.all([apiFetchStory(slug ?? ""), apiFetchStories()])
-      .then(([current, allStories]) => {
+    Promise.all([apiFetchStories(), apiFetchProducts()])
+      .then(([allStories, products]) => {
         if (!active) return;
+        const current = allStories.find((item) => item.slug === (slug ?? "")) ?? null;
         setStory(current);
         setStories(allStories);
+        setCatalogProducts(products);
         setFailed(!current);
       })
       .catch((error) => {
@@ -34,6 +36,7 @@ export function JournalStory() {
         if (!active) return;
         setStory(null);
         setStories([]);
+        setCatalogProducts([]);
         setFailed(true);
       })
       .finally(() => { if (active) setLoading(false); });
@@ -63,8 +66,8 @@ export function JournalStory() {
   const currentIndex = stories.findIndex((item) => item.id === story.id);
   const next = stories.length > 1 ? stories[(currentIndex + 1) % stories.length] : null;
   const products = (story.productIds ?? [])
-    .map((id) => getProductById(id))
-    .filter(Boolean);
+    .map((id) => catalogProducts.find((product) => product.id === id))
+    .filter((product): product is Product => Boolean(product));
 
   return (
     <article>
