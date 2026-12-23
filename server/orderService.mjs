@@ -196,6 +196,11 @@ async function addDisplayCurrency(quote, country, currency) {
       displayRate: 1,
       displayRateDate: null,
       displayConversionAvailable: true,
+      displaySubtotal: quote.subtotal,
+      displayDiscount: quote.discount,
+      displayShipping: quote.shipping,
+      displayTax: quote.tax,
+      displayTotal: quote.total,
       codAvailable: false,
     };
   }
@@ -235,6 +240,7 @@ async function addDisplayCurrency(quote, country, currency) {
     displayRate,
     displayRateDate: available ? rateDate : null,
     displayConversionAvailable: available,
+    codAvailable: false,
     displaySubtotal: convert(quote.subtotal),
     displayDiscount: convert(quote.discount),
     displayShipping: convert(quote.shipping),
