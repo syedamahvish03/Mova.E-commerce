@@ -27,13 +27,14 @@ The API is a separate Node service so it can run on a free external host without
 - `COUNTRY_TAX_RATE_BPS_JSON` — required for every enabled country; maps each country to its legally verified tax rate in basis points (1 basis point = 0.01%)
 - `COUNTRY_CURRENCY_MAP_JSON` — required for every enabled country; maps ISO country codes to ISO 4217 local display currencies
 - `COUNTRY_DELIVERY_ESTIMATES_JSON` — required for every enabled country; maps standard/express methods to verified delivery wording
+- `LIVE_ORDERS_ENABLED=false` — explicit launch kill switch; keep false until legal, tax, shipping, payment and fulfilment settings are verified
 - `COD_ENABLED=false` — keep disabled until the store's delivery and cash-collection process is configured
 - `COD_ALLOWED_COUNTRIES` — explicit subset of enabled destinations where courier cash collection, remittance, return handling and reconciliation are confirmed
 - `PROMO_CODES_JSON` — optional server-owned promotion configuration
 - `DELIVERY_ESTIMATES_JSON` — optional server-owned delivery text
 - `IMAGEKIT_PUBLIC_KEY` and `IMAGEKIT_PRIVATE_KEY` — optional server-only credentials for signed product image uploads
 
-The API currently accepts only cash on delivery. Online payment is not simulated and no card data is collected. Cash on delivery can become available after the API is hosted and the country, tax, shipping and cash-collection settings are verified. A delivered COD order remains payment-pending until a brand administrator explicitly confirms that the courier collected the cash; delivery alone is not treated as proof of settlement. This confirmation is idempotent and audit-logged. Online payments remain disabled until a hosted provider is selected and integrated.
+The API accepts no real orders until `LIVE_ORDERS_ENABLED=true`; the server checks this independently of checkout UI state. Once enabled, the API currently accepts only cash on delivery. Online payment is not simulated and no card data is collected. Cash on delivery can become available after the API is hosted and the country, tax, shipping and cash-collection settings are verified. A delivered COD order remains payment-pending until a brand administrator explicitly confirms that the courier collected the cash; delivery alone is not treated as proof of settlement. This confirmation is idempotent and audit-logged. Online payments remain disabled until a hosted provider is selected and integrated.
 
 ## Run locally
 
