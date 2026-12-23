@@ -9,6 +9,7 @@ export interface CommerceHealth {
   service: string;
   onlinePayments: false;
   commerceConfigured: boolean;
+  liveOrdersEnabled?: boolean;
   commerceConfigurationError?: string;
   cashOnDeliveryConfigured: boolean;
   codAllowedCountries?: string[];
