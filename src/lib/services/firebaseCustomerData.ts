@@ -91,33 +91,35 @@ export async function readCustomerProfile(uid: string): Promise<Partial<UserProf
   const snapshot = await getDoc(doc(firestore!, "users", uid));
   if (!snapshot.exists()) return null;
   const data = snapshot.data();
-  const savedSizes = Array.isArray(data.savedSizes)
-    ? data.savedSizes.filter((item): item is { category: string; size: string } =>
-        typeof item === "object" && item !== null &&
-        typeof (item as Record<string, unknown>).category === "string" &&
-        typeof (item as Record<string, unknown>).size === "string"
-      )
-    : [];
-  const rawPreferences = typeof data.preferences === "object" && data.preferences !== null
-    ? data.preferences as Record<string, unknown>
-    : {};
-  const stringList = (value: unknown): string[] =>
-    Array.isArray(value) ? value.filter((item): item is string => typeof item === "string") : [];
+  const profile: Partial<UserProfile> = {};
 
-  return {
-    firstName: typeof data.firstName === "string" ? data.firstName : "",
-    lastName: typeof data.lastName === "string" ? data.lastName : "",
-    email: typeof data.email === "string" ? data.email : "",
-    savedSizes,
-    preferences: {
+  if (typeof data.firstName === "string") profile.firstName = data.firstName;
+  if (typeof data.lastName === "string") profile.lastName = data.lastName;
+  if (typeof data.email === "string") profile.email = data.email;
+  if (typeof data.newsletter === "boolean") profile.newsletter = data.newsletter;
+
+  if (Array.isArray(data.savedSizes)) {
+    profile.savedSizes = data.savedSizes.filter((item): item is { category: string; size: string } =>
+      typeof item === "object" && item !== null &&
+      typeof (item as Record<string, unknown>).category === "string" &&
+      typeof (item as Record<string, unknown>).size === "string"
+    );
+  }
+
+  if (typeof data.preferences === "object" && data.preferences !== null) {
+    const rawPreferences = data.preferences as Record<string, unknown>;
+    const stringList = (value: unknown): string[] =>
+      Array.isArray(value) ? value.filter((item): item is string => typeof item === "string") : [];
+    profile.preferences = {
       colors: stringList(rawPreferences.colors),
       occasions: stringList(rawPreferences.occasions),
       categories: stringList(rawPreferences.categories),
       budget: typeof rawPreferences.budget === "string" ? rawPreferences.budget : "",
       styles: stringList(rawPreferences.styles),
-    },
-    newsletter: typeof data.newsletter === "boolean" ? data.newsletter : false,
-  };
+    };
+  }
+
+  return profile;
 }
 
 export async function saveCustomerProfile(uid: string, profile: UserProfile): Promise<void> {
