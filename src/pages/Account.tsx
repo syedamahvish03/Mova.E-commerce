@@ -739,7 +739,7 @@ function SettingsSection() {
           <button
             onClick={() => {
               signOut();
-              pushToast("You've left the client space", "Your preferences remain on this device", "neutral");
+              pushToast("You've left the client space", "Your account details remain saved to your account", "neutral");
               navigate("/");
             }}
             className="border border-linedark px-7 py-3.5 text-[11px] uppercase tracking-[0.22em] text-espresso transition-colors hover:border-espresso"
