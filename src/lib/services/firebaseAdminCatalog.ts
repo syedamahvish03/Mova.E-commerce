@@ -89,6 +89,24 @@ export async function saveAdminProduct(product: AdminProduct | Product & { statu
     }
   }
   const totalStock = sizes.reduce((total, size) => total + Number(inventory[size]), 0);
+  const taxFields = [product.hsnCode, product.gstRateBps, product.indiaRetailPriceInr];
+  if (taxFields.some((value) => value !== undefined && value !== "")) {
+    if (!/^\\d{4,8}$/.test(String(product.hsnCode ?? ""))) {
+      throw new Error("Enter a verified 4–8 digit HSN code or leave all India tax fields blank.");
+    }
+    if (![500, 1800].includes(Number(product.gstRateBps))) {
+      throw new Error("For footwear, enter only the confirmed 5% or 18% GST rate; verify the HSN and applicable rate before saving.");
+    }
+    if (!Number.isFinite(Number(product.indiaRetailPriceInr)) || Number(product.indiaRetailPriceInr) <= 0) {
+      throw new Error("Enter a positive India retail price in INR with the India tax classification.");
+    }
+  }
+  const parcelFields = [product.packedWeightGrams, product.packedLengthCm, product.packedWidthCm, product.packedHeightCm];
+  if (parcelFields.some((value) => value !== undefined && value !== null)) {
+    if (parcelFields.some((value) => !Number.isFinite(Number(value)) || Number(value) <= 0)) {
+      throw new Error("Enter all four positive packed parcel measurements, or leave all blank.");
+    }
+  }
   const status = "status" in product ? product.status ?? "draft" : "draft";
   if (status === "published" && totalStock === 0 && product.madeToOrder !== true) {
     throw new Error("Add stock to at least one size or mark this piece as made to order before publishing.");
