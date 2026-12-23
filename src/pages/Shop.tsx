@@ -66,7 +66,10 @@ export function Shop() {
       try {
         if (slug) {
           const c = await apiFetchCollection(slug);
-          if (mounted) setCollection(c);
+          if (mounted) {
+            setCollection(c);
+            if (!c) setCollectionError(true);
+          }
         } else {
           setCollection(null);
           await new Promise((r) => setTimeout(r, 350));
