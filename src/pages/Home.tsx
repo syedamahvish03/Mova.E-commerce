@@ -5,7 +5,6 @@ import { motion } from "framer-motion";
 import type { EditorialStory, Product } from "@/lib/types";
 import { PRODUCTS } from "@/lib/data/products";
 import { COLLECTIONS } from "@/lib/data/collections";
-import { CATEGORIES } from "@/lib/data/catalog";
 import { apiFetchStories, apiForYou } from "@/lib/services/api";
 import { useShop } from "@/store/ShopContext";
 import { useCatalogStore } from "@/store/catalogStore";
