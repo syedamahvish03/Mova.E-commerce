@@ -269,7 +269,7 @@ function OrderDetail({ order }: { order: AdminOrder }) {
           <div className="border border-line bg-parchment/50 p-6">
             <p className="label-caps text-espresso/45">Payment</p>
             <p className="mt-3 text-[13px] font-light text-espresso/75">
-              {order.payment === "paid" && "Paid in full — settled at checkout."}
+              {order.payment === "paid" && (order.paymentMethod === "cash_on_delivery" ? "Cash collection confirmed by the atelier." : "Paid in full — settled by the payment provider.")}
               {order.payment === "pending" && (order.paymentMethod === "cash_on_delivery"
                 ? "Cash payment is due to the courier on delivery."
                 : "Awaiting settlement from the selected payment method.")}
