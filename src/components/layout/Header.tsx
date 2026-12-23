@@ -4,7 +4,8 @@ import { AnimatePresence, motion } from "framer-motion";
 import { useShop } from "@/store/ShopContext";
 import { useAuth } from "@/store/AuthContext";
 import { CATEGORIES } from "@/lib/data/catalog";
-import { EDITORIALS } from "@/lib/data/editorials";
+import type { EditorialStory } from "@/lib/types";
+import { apiFetchStories } from "@/lib/services/api";
 import { SmartImage } from "@/components/ui/SmartImage";
 import {
   IconArrowUpRight,
@@ -121,8 +122,18 @@ export function Header() {
   const { authenticated } = useAuth();
   const [scrolled, setScrolled] = useState(false);
   const [active, setActive] = useState<string | null>(null);
+  const [journalStories, setJournalStories] = useState<EditorialStory[]>([]);
   const location = useLocation();
   const navigate = useNavigate();
+
+  useEffect(() => {
+    let mounted = true;
+    apiFetchStories().then((stories) => { if (mounted) setJournalStories(stories); }).catch((error) => {
+      console.error("[MOVA] Header journal links could not be loaded:", error);
+      if (mounted) setJournalStories([]);
+    });
+    return () => { mounted = false; };
+  }, []);
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 30);
@@ -308,7 +319,7 @@ export function Header() {
                 <div className="mx-auto flex max-w-[1440px] gap-10 px-10 py-8">
                   <p className="label-caps pt-1 text-espresso/45">The Journal</p>
                   <ul className="flex flex-1 flex-wrap gap-x-14 gap-y-3">
-                    {EDITORIALS.map((s) => (
+                    {journalStories.map((s) => (
                       <li key={s.id}>
                         <Link to={`/journal/${s.slug}`} className="text-[14.5px] font-light text-espresso/85 transition-colors hover:text-bronze">
                           {s.title}
