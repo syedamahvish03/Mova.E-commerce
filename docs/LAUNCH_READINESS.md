@@ -38,6 +38,10 @@ This document records the owner's current choices and the implementation default
 
 A country in the shortlist is not automatically a shippable country. UK low-value consignments can require the overseas seller to register and account for VAT; Australia has GST rules for low-value imported goods; EU imports can attract VAT, customs duty and handling charges. DAP does not remove all seller-side obligations. Each market needs a tax decision before it is made available for real checkout.
 
+## Owner-facing operating-cost note
+
+The project can be developed and tested with free-tier accounts and test-mode integrations. Real customer transactions are not cost-free: shipping, COD collection/return-to-origin, payment processing, customs, taxes and any required registrations or professional advice remain business expenses. No paid plan or production activation is assumed by this configuration.
+
 ## Next implementation sequence
 
 1. Add per-product HSN/tax classification and inclusive-tax calculations, with fail-closed validation when metadata is missing.
