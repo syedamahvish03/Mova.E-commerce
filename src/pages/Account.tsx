@@ -484,8 +484,25 @@ function AddressesSection() {
             <div className="mt-6 flex gap-3">
               <button
                 onClick={() => {
-                  if (!form.street.trim() || !form.city.trim()) {
-                    pushToast("Street and city are required", undefined, "neutral");
+                  const requiredFields = [
+                    form.firstName,
+                    form.lastName,
+                    form.street,
+                    form.city,
+                    form.postal,
+                    form.country,
+                    form.phone,
+                  ];
+                  if (requiredFields.some((value) => !value.trim())) {
+                    pushToast("Complete every address field before saving", undefined, "neutral");
+                    return;
+                  }
+                  if (!/^[A-Za-z]{2}$/.test(form.country.trim())) {
+                    pushToast("Enter the two-letter country code, such as PT or IN", undefined, "neutral");
+                    return;
+                  }
+                  if (!/^[+0-9(). -]{7,32}$/.test(form.phone.trim())) {
+                    pushToast("Enter a valid delivery phone number", undefined, "neutral");
                     return;
                   }
                   updateProfile({
