@@ -34,7 +34,7 @@ const STATUS_FLOW: Order["status"][] = [
 
 export function Account() {
   const { section } = useParams();
-  const { profile } = useShop();
+  const { profile, syncStatus, syncError, retryCustomerSync } = useShop();
   const { user } = useAuth();
   const active = SECTIONS.some((s) => s.id === section) ? section! : "overview";
 
@@ -54,6 +54,29 @@ export function Account() {
           </p>
         </div>
       </Reveal>
+
+      {syncStatus !== "guest" && (
+        <div
+          role={syncStatus === "error" ? "alert" : "status"}
+          aria-live="polite"
+          className={cn(
+            "mt-6 flex flex-wrap items-center justify-between gap-3 border px-5 py-3.5 text-[12px]",
+            syncStatus === "error" ? "border-[#b66b58]/50 bg-[#b66b58]/5 text-espresso" : "border-line bg-parchment text-espresso/65"
+          )}
+        >
+          <span>
+            {syncStatus === "loading" && "Loading your saved account details…"}
+            {syncStatus === "saving" && "Saving your latest account changes…"}
+            {syncStatus === "synced" && "Your account details are synchronised."}
+            {syncStatus === "error" && syncError}
+          </span>
+          {syncStatus === "error" && (
+            <button onClick={retryCustomerSync} className="shrink-0 border border-linedark px-4 py-2 text-[10px] uppercase tracking-[0.18em] hover:border-espresso">
+              Retry sync
+            </button>
+          )}
+        </div>
+      )}
 
       <div className="mt-10 grid gap-12 lg:grid-cols-[220px_1fr]">
         {/* Nav */}
@@ -358,6 +381,10 @@ function ProfileSection() {
   const { profile, updateProfile, pushToast } = useShop();
   const [form, setForm] = useState({ firstName: profile.firstName, lastName: profile.lastName, email: profile.email });
 
+  useEffect(() => {
+    setForm({ firstName: profile.firstName, lastName: profile.lastName, email: profile.email });
+  }, [profile.firstName, profile.lastName, profile.email]);
+
   return (
     <section className="max-w-lg">
       <p className="label-luxe text-espresso/50">Profile</p>
@@ -386,6 +413,10 @@ function ProfileSection() {
 function SizesSection() {
   const { profile, updateProfile, pushToast } = useShop();
   const [sizes, setSizes] = useState(profile.savedSizes);
+
+  useEffect(() => {
+    setSizes(profile.savedSizes);
+  }, [profile.savedSizes]);
 
   const update = (cat: string, size: string) => {
     const existing = sizes.find((s) => s.category === cat);
@@ -544,6 +575,10 @@ function AddressesSection() {
 function PreferencesSection() {
   const { profile, updateProfile, pushToast } = useShop();
   const [prefs, setPrefs] = useState(profile.preferences);
+
+  useEffect(() => {
+    setPrefs(profile.preferences);
+  }, [profile.preferences]);
 
   const toggle = (key: "colors" | "occasions" | "categories" | "styles", value: string) => {
     setPrefs((p) => {
