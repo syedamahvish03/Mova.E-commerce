@@ -49,7 +49,12 @@ interface Overlays {
   menuOpen: boolean;
 }
 
+type CustomerSyncStatus = "guest" | "loading" | "saving" | "synced" | "error";
+
 interface ShopContextValue extends PersistedState {
+  syncStatus: CustomerSyncStatus;
+  syncError: string;
+  retryCustomerSync: () => void;
   toasts: Toast[];
   overlays: Overlays;
   setOverlay: (key: keyof Overlays, open: boolean) => void;
@@ -134,6 +139,10 @@ export function ShopProvider({ children }: { children: ReactNode }) {
   const [accountId, setAccountIdState] = useState<string | null>(null);
   const [storageKey, setStorageKey] = useState(GUEST_STORAGE_KEY);
   const [hydratedAccountId, setHydratedAccountId] = useState<string | null>(null);
+  const [syncStatus, setSyncStatus] = useState<CustomerSyncStatus>("guest");
+  const [syncError, setSyncError] = useState("");
+  const [syncRevision, setSyncRevision] = useState(0);
+  const accountIdRef = useRef<string | null>(null);
   const cloudSyncQueue = useRef<Promise<void>>(Promise.resolve());
   const [state, setState] = useState<PersistedState>(() => loadState(GUEST_STORAGE_KEY, false));
   const catalogProducts = useCatalogStore((s) => s.products);
@@ -151,7 +160,21 @@ export function ShopProvider({ children }: { children: ReactNode }) {
   const toastId = useRef(0);
 
   const setAccountId = useCallback((uid: string | null) => {
+    accountIdRef.current = uid;
     setAccountIdState(uid);
+    if (!uid) {
+      setHydratedAccountId(null);
+      setSyncStatus("guest");
+      setSyncError("");
+    }
+  }, []);
+
+  const retryCustomerSync = useCallback(() => {
+    if (!accountIdRef.current) return;
+    setHydratedAccountId(null);
+    setSyncError("");
+    setSyncStatus("loading");
+    setSyncRevision((revision) => revision + 1);
   }, []);
 
   useEffect(() => {
@@ -161,8 +184,14 @@ export function ShopProvider({ children }: { children: ReactNode }) {
     setState(loadState(nextKey, accountId !== null));
     setStorageKey(nextKey);
 
-    if (!accountId) return () => { active = false; };
+    if (!accountId) {
+      setSyncStatus("guest");
+      setSyncError("");
+      return () => { active = false; };
+    }
 
+    setSyncStatus("loading");
+    setSyncError("");
     void Promise.all([
       readCustomerRecords<BagItem>(accountId, "cart"),
       readCustomerRecords<{ productId: string }>(accountId, "wishlist"),
@@ -171,7 +200,7 @@ export function ShopProvider({ children }: { children: ReactNode }) {
       readCustomerRecords<UserProfile["addresses"][number]>(accountId, "addresses"),
       readCustomerProfile(accountId),
     ]).then(([remoteBag, remoteWishlist, remoteSavedForLater, remoteOrders, remoteAddresses, remoteProfile]) => {
-      if (!active) return;
+      if (!active || accountIdRef.current !== accountId) return;
       setState((current) => ({
         ...current,
         bag: remoteBag.map(({ id, ...item }) => ({ ...item, key: item.key || id }) as BagItem),
@@ -185,12 +214,16 @@ export function ShopProvider({ children }: { children: ReactNode }) {
         },
       }));
       setHydratedAccountId(accountId);
+      setSyncStatus("synced");
     }).catch(() => {
-      // Keep the account's local cache intact while offline; do not overwrite cloud data.
+      if (!active || accountIdRef.current !== accountId) return;
+      setHydratedAccountId(null);
+      setSyncStatus("error");
+      setSyncError("We couldn't load your saved account data. Your cloud data has been left untouched. Check your connection and retry.");
     });
 
     return () => { active = false; };
-  }, [accountId]);
+  }, [accountId, syncRevision]);
 
   useEffect(() => {
     if (isFirebaseConfigured && accountId) return;
@@ -212,24 +245,31 @@ export function ShopProvider({ children }: { children: ReactNode }) {
     const wishlistSnapshot = state.wishlist.map((productId) => ({ id: productId, productId }));
     const savedForLaterSnapshot = state.savedForLater.map((productId) => ({ id: productId, productId }));
     const addressSnapshot = state.profile.addresses.map((address) => ({ ...address }));
+    setSyncStatus("saving");
+    setSyncError("");
 
-    cloudSyncQueue.current = cloudSyncQueue.current
-      .catch(() => undefined)
-      .then(async () => {
-        if (uid !== accountId) return;
-        await Promise.all([
-          replaceCustomerRecords(uid, "cart", bagSnapshot),
-          replaceCustomerRecords(uid, "wishlist", wishlistSnapshot),
-          replaceCustomerRecords(uid, "savedForLater", savedForLaterSnapshot),
-          replaceCustomerRecords(uid, "addresses", addressSnapshot),
-          saveCustomerProfile(uid, state.profile),
-        ]);
-      })
-      .catch(() => {
-        // Customer data stays out of browser storage if Firestore is temporarily unreachable.
-      });
+    const syncTask = cloudSyncQueue.current.catch(() => undefined).then(async () => {
+      if (accountIdRef.current !== uid) return;
+      await Promise.all([
+        replaceCustomerRecords(uid, "cart", bagSnapshot),
+        replaceCustomerRecords(uid, "wishlist", wishlistSnapshot),
+        replaceCustomerRecords(uid, "savedForLater", savedForLaterSnapshot),
+        replaceCustomerRecords(uid, "addresses", addressSnapshot),
+        saveCustomerProfile(uid, state.profile),
+      ]);
+      if (accountIdRef.current === uid) {
+        setSyncStatus("synced");
+        setSyncError("");
+      }
+    });
+
+    cloudSyncQueue.current = syncTask.catch(() => {
+      if (accountIdRef.current === uid) {
+        setSyncStatus("error");
+        setSyncError("Some changes could not be saved to your account. Check your connection and use Retry sync. Your account data has not been copied to this device.");
+      }
+    });
   }, [accountId, hydratedAccountId, state.bag, state.wishlist, state.savedForLater, state.profile]);
-
   const setOverlay = useCallback((key: keyof Overlays, open: boolean) => {
     setOverlays((o) => ({ ...o, [key]: open }));
   }, []);
@@ -449,6 +489,9 @@ export function ShopProvider({ children }: { children: ReactNode }) {
 
   const value: ShopContextValue = {
     ...state,
+    syncStatus,
+    syncError,
+    retryCustomerSync,
     toasts,
     overlays,
     setOverlay,
