@@ -71,7 +71,7 @@ export function readCommerceConfig({ requireCod = false } = {}) {
           ["standard", "express"].some((method) => !Number.isFinite(Number(rates[method])) || Number(rates[method]) < 0)) {
         throw new HttpError(503, `COUNTRY_SHIPPING_RATES_JSON must define non-negative standard and express rates for ${country}.`);
       }
-      if (!/^\\d+$/.test(String(tax ?? "")) || !Number.isInteger(Number(tax)) || Number(tax) < 0 || Number(tax) > 10000) {
+      if (!/^\d+$/.test(String(tax ?? "")) || !Number.isInteger(Number(tax)) || Number(tax) < 0 || Number(tax) > 10000) {
         throw new HttpError(503, `COUNTRY_TAX_RATE_BPS_JSON must define a tax rate from 0 to 10000 for ${country}.`);
       }
     }
@@ -83,7 +83,7 @@ export function readCommerceConfig({ requireCod = false } = {}) {
     }
   }
   for (const [country, tax] of Object.entries(countryTaxRateBps)) {
-    if (!allowedCountries.includes(country) || !/^\\d+$/.test(String(tax)) ||
+    if (!allowedCountries.includes(country) || !/^\d+$/.test(String(tax)) ||
         !Number.isInteger(Number(tax)) || Number(tax) < 0 || Number(tax) > 10000) {
       throw new HttpError(503, `COUNTRY_TAX_RATE_BPS_JSON contains an invalid tax rate for ${country}.`);
     }
@@ -91,7 +91,7 @@ export function readCommerceConfig({ requireCod = false } = {}) {
 
   const taxRateBpsRaw = requiredEnv("TAX_RATE_BPS");
   const taxRateBps = Number(taxRateBpsRaw);
-  if (!/^\\d+$/.test(taxRateBpsRaw) || !Number.isInteger(taxRateBps) || taxRateBps < 0 || taxRateBps > 10000) {
+  if (!/^\d+$/.test(taxRateBpsRaw) || !Number.isInteger(taxRateBps) || taxRateBps < 0 || taxRateBps > 10000) {
     throw new HttpError(503, "TAX_RATE_BPS must be an integer from 0 to 10000.");
   }
 
