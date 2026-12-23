@@ -355,13 +355,11 @@ export const apiForYou = async (
 export const apiBecauseYouViewed = async (
   recentIds: string[]
 ): Promise<Product[]> => {
-  await delay(240);
-  const recent = recentIds
-    .map((id) => getProductById(id))
-    .filter(Boolean) as Product[];
-  if (recent.length === 0) return getLiveProducts().filter((p) => p.isSignature).slice(0, 4);
+  const products = await apiFetchProducts();
+  const recent = products.filter((product) => recentIds.includes(product.id));
+  if (recent.length === 0) return products.filter((p) => p.isSignature).slice(0, 4);
   const cats = new Set(recent.map((p) => p.category));
-  const pool = getLiveProducts().filter(
+  const pool = products.filter(
     (p) => (cats.has(p.category) || p.occasions.some((o) => recent.some((r) => r.occasions.includes(o)))) && !recentIds.includes(p.id)
   );
   return pool.slice(0, 4);
@@ -370,13 +368,11 @@ export const apiBecauseYouViewed = async (
 export const apiSuggestionsForWishlist = async (
   wishlist: string[]
 ): Promise<Product[]> => {
-  await delay(240);
-  const saved = wishlist
-    .map((id) => getProductById(id))
-    .filter(Boolean) as Product[];
-  if (saved.length === 0) return getLiveProducts().filter((p) => p.isSignature).slice(0, 4);
+  const products = await apiFetchProducts();
+  const saved = products.filter((product) => wishlist.includes(product.id));
+  if (saved.length === 0) return products.filter((p) => p.isSignature).slice(0, 4);
   const cats = new Set(saved.map((p) => p.category));
-  return getLiveProducts().filter((p) => cats.has(p.category) && !wishlist.includes(p.id)).slice(0, 4);
+  return products.filter((p) => cats.has(p.category) && !wishlist.includes(p.id)).slice(0, 4);
 };
 
 /* ——— Profile ——— */
