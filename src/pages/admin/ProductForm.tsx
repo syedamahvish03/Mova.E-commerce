@@ -206,7 +206,7 @@ export function ProductForm() {
     if (form.sizes.length === 0) e.sizes = "Select at least one size.";
     for (const size of form.sizes) {
       const raw = form.inventory[size] ?? "0";
-      if (!/^\\d+$/.test(raw.trim()) || !Number.isSafeInteger(Number(raw)) || Number(raw) < 0) {
+      if (!/^\d+$/.test(raw.trim()) || !Number.isSafeInteger(Number(raw)) || Number(raw) < 0) {
         e.inventory = "Enter a whole number of zero or more for every size.";
         break;
       }
