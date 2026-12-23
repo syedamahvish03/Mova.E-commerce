@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { BRAND } from "@/lib/brand";
 import { motion } from "framer-motion";
@@ -25,7 +25,8 @@ const EASE = [0.22, 0.61, 0.36, 1] as const;
 
 export function Home() {
   const { profile, setOverlay } = useShop();
-  const catalogProducts = useCatalogStore((s) => s.products.filter((p) => p.status === "published"));
+  const storeProducts = useCatalogStore((s) => s.products);
+  const catalogProducts = useMemo(() => storeProducts.filter((p) => p.status === "published"), [storeProducts]);
   const catalogCollections = useCatalogStore((s) => s.collections);
   const catalogCategories = useCatalogStore((s) => s.categories);
   const [edit, setEdit] = useState<Product[] | null>(null);
