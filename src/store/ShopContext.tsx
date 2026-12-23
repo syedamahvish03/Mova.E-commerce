@@ -333,6 +333,16 @@ export function ShopProvider({ children }: { children: ReactNode }) {
     setToasts((t) => t.filter((x) => x.id !== id));
   }, []);
 
+  const lastSyncErrorRef = useRef("");
+  useEffect(() => {
+    if (syncStatus === "error" && syncError && lastSyncErrorRef.current !== syncError) {
+      lastSyncErrorRef.current = syncError;
+      pushToast("Account sync needs attention", "Your latest changes may not be saved. Open Account and retry sync.", "neutral");
+    } else if (syncStatus !== "error") {
+      lastSyncErrorRef.current = "";
+    }
+  }, [syncStatus, syncError, pushToast]);
+
   /* ——— Bag ——— */
 
   const addToBag = useCallback(
