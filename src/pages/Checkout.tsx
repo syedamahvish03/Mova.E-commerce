@@ -87,7 +87,7 @@ export function Checkout() {
   const items = useMemo(
     () =>
       bag
-        .map((i) => ({ i, p: publishedProducts.find((product) => product.id === i.productId) }))
+        .map((i) => ({ i, p: publishedProducts.find((product) => product.id === i.productId && product.sizes.includes(i.size) && product.colors.some((color) => color.id === i.colorId)) }))
         .filter((x): x is { i: (typeof bag)[number]; p: (typeof publishedProducts)[number] } => Boolean(x.p)),
     [bag, publishedProducts]
   );
