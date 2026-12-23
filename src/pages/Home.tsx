@@ -2,12 +2,11 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { BRAND } from "@/lib/brand";
 import { motion } from "framer-motion";
-import type { Product } from "@/lib/types";
+import type { EditorialStory, Product } from "@/lib/types";
 import { PRODUCTS, getProductById } from "@/lib/data/products";
 import { COLLECTIONS } from "@/lib/data/collections";
-import { EDITORIALS } from "@/lib/data/editorials";
 import { CATEGORIES } from "@/lib/data/catalog";
-import { apiForYou } from "@/lib/services/api";
+import { apiFetchStories, apiForYou } from "@/lib/services/api";
 import { useShop } from "@/store/ShopContext";
 import { ProductCard } from "@/components/ui/ProductCard";
 import { SmartImage } from "@/components/ui/SmartImage";
@@ -27,6 +26,7 @@ const EASE = [0.22, 0.61, 0.36, 1] as const;
 export function Home() {
   const { profile, setOverlay } = useShop();
   const [edit, setEdit] = useState<Product[] | null>(null);
+  const [journalStories, setJournalStories] = useState<EditorialStory[]>([]);
 
   useEffect(() => {
     let mounted = true;
@@ -36,10 +36,23 @@ export function Home() {
     };
   }, [profile]);
 
+  useEffect(() => {
+    let mounted = true;
+    apiFetchStories()
+      .then((items) => mounted && setJournalStories(items))
+      .catch((error) => {
+        console.error("[MOVA] Homepage journal stories could not be loaded:", error);
+        if (mounted) setJournalStories([]);
+      });
+    return () => {
+      mounted = false;
+    };
+  }, []);
+
   const quietEdit = COLLECTIONS[0];
   const featured = quietEdit.productIds.map((id) => getProductById(id)!).filter(Boolean);
   const atelierOne = getProductById("p25");
-  const story = EDITORIALS[0];
+  const [story, ...otherStories] = journalStories;
   const womenCats = CATEGORIES.filter((c) => c.women);
   const menCats = CATEGORIES.filter((c) => c.men);
 
@@ -343,6 +356,7 @@ export function Home() {
       </section>
 
       {/* ————— 07 · Journal ————— */}
+      {story && (
       <section className="border-t border-line bg-parchment py-24 md:py-32">
         <div className="mx-auto max-w-[1440px] px-5 md:px-10">
           <Reveal>
@@ -374,7 +388,7 @@ export function Home() {
               </Link>
             </Reveal>
             <div className="flex flex-col gap-10">
-              {EDITORIALS.slice(1, 3).map((s, i) => (
+              {otherStories.slice(0, 2).map((s, i) => (
                 <Reveal key={s.id} delay={0.1 + i * 0.1}>
                   <Link to={`/journal/${s.slug}`} className="group flex gap-6">
                     <div className="hidden w-36 shrink-0 overflow-hidden sm:block">
@@ -403,6 +417,7 @@ export function Home() {
           </div>
         </div>
       </section>
+      )}
 
       {/* ————— 08 · Your edit — personalisation ————— */}
       <section className="mx-auto max-w-[1440px] px-5 py-24 md:px-10 md:py-32">
