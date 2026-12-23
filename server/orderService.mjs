@@ -25,6 +25,10 @@ function parseJsonEnv(name, fallback) {
 
 export function readCommerceConfig({ requireCod = false } = {}) {
   const currency = requiredEnv("STORE_CURRENCY").toUpperCase();
+  const originCountry = requiredEnv("STORE_ORIGIN_COUNTRY").toUpperCase();
+  if (!/^[A-Z]{2}$/.test(originCountry)) {
+    throw new HttpError(503, "STORE_ORIGIN_COUNTRY must be a two-letter ISO country code.");
+  }
   const brandCode = (process.env.STORE_BRAND_CODE || "MOVA").trim().toUpperCase();
   if (!/^[A-Z0-9_-]{2,12}$/.test(brandCode)) {
     throw new HttpError(503, "STORE_BRAND_CODE must be 2–12 uppercase letters, numbers, hyphens, or underscores.");
@@ -124,6 +128,7 @@ export function readCommerceConfig({ requireCod = false } = {}) {
 
   return {
     currency,
+    originCountry,
     brandCode,
     allowedCountries,
     shippingRates,
