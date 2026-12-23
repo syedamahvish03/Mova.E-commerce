@@ -235,7 +235,10 @@ export function ShopProvider({ children }: { children: ReactNode }) {
   }, [accountId, syncRevision]);
 
   useEffect(() => {
-    if (isFirebaseConfigured && accountId) return;
+    // With Firebase enabled, only the guest basket may use browser storage.
+    // The previous customer storage key can remain selected for one render
+    // after sign-out, so key-checking prevents account data leaking locally.
+    if (isFirebaseConfigured && (accountId || storageKey !== GUEST_STORAGE_KEY)) return;
     try {
       localStorage.setItem(storageKey, JSON.stringify({
         ...state,
