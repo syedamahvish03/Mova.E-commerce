@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import { AnimatePresence, motion } from "framer-motion";
 import { useShop } from "@/store/ShopContext";
 import { apiCuratorRespond } from "@/lib/services/api";
-import { getProductById } from "@/lib/data/products";
+import { useCatalogStore } from "@/store/catalogStore";
 import { formatPrice } from "@/lib/format";
 import { SmartImage } from "@/components/ui/SmartImage";
 import { IconArrowUpRight, IconClose, IconSpark } from "@/components/ui/icons";
@@ -31,6 +31,8 @@ export function CuratorPanel() {
   const [draft, setDraft] = useState("");
   const [thinking, setThinking] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
+  const storeProducts = useCatalogStore((s) => s.products);
+  const publishedProducts = storeProducts.filter((product) => product.status === "published");
 
   useEffect(() => {
     const handler = (e: Event) => {
@@ -53,7 +55,17 @@ export function CuratorPanel() {
     setDraft("");
     setMessages((m) => [...m, { role: "user", text: value }]);
     setThinking(true);
-    const intent = await apiCuratorRespond(value);
+    let intent;
+    try {
+      intent = await apiCuratorRespond(value);
+    } catch (error) {
+      console.error("[MOVA] Curator response failed:", error);
+      intent = {
+        reply: "I’m having trouble reaching the collection just now. Please try again in a moment.",
+        productIds: [],
+        followUps: ["Show me everyday pieces", "Find something for an evening", "Browse the collection"],
+      };
+    }
     setThinking(false);
     setMessages((m) => [
       ...m,
@@ -139,7 +151,7 @@ export function CuratorPanel() {
                           {m.productIds && (
                             <div className="mt-5 space-y-3">
                               {m.productIds.map((id) => {
-                                const p = getProductById(id);
+                                const p = publishedProducts.find((product) => product.id === id);
                                 if (!p) return null;
                                 return (
                                   <Link
