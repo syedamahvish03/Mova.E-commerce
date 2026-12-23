@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import { useShop } from "@/store/ShopContext";
 import { BRAND } from "@/lib/brand";
-import { COLLECTIONS } from "@/lib/data/collections";
+import { useCatalogStore } from "@/store/catalogStore";
 import { SmartImage } from "@/components/ui/SmartImage";
 import { Reveal } from "@/components/ui/Reveal";
 import { IconCheck, IconSpark } from "@/components/ui/icons";
@@ -12,6 +12,7 @@ export function Footer() {
   const { pushToast } = useShop();
   const [email, setEmail] = useState("");
   const [subscribed, setSubscribed] = useState(false);
+  const collections = useCatalogStore((s) => s.collections);
 
   const subscribe = (e: React.FormEvent) => {
     e.preventDefault();
@@ -113,7 +114,7 @@ export function Footer() {
         />
         <FooterCol
           title="Collections"
-          links={COLLECTIONS.slice(0, 5).map((c) => ({ label: c.name, to: `/collection/${c.slug}` }))}
+          links={collections.slice(0, 5).map((c) => ({ label: c.name, to: `/collection/${c.slug}` }))}
         />
         <FooterCol
           title="Client care"
