@@ -29,11 +29,11 @@ process.env.DELIVERY_ESTIMATES_JSON = JSON.stringify({
 });
 
 globalThis.fetch = async (url) => {
-  const requested = new URL(String(url)).searchParams.get("symbols");
+  const requested = new URL(String(url)).pathname.split("/").at(-1).toUpperCase();
   const rates = { INR: 90, USD: 1.1, AED: 3.9, SAR: 4.0, GBP: 0.85, CAD: 1.5, AUD: 1.6, SGD: 1.45 };
   return {
     ok: true,
-    json: async () => ({ base: "EUR", date: "2026-12-22", rates: { [requested]: rates[requested] } }),
+    json: async () => ({ base: "EUR", quote: requested, date: "2026-12-22", rate: rates[requested] }),
   };
 };
 
@@ -510,9 +510,13 @@ test("multi-country configuration refuses missing country-specific tax or shippi
     countries: process.env.ALLOWED_SHIPPING_COUNTRIES,
     countryShipping: process.env.COUNTRY_SHIPPING_RATES_JSON,
     countryTax: process.env.COUNTRY_TAX_RATE_BPS_JSON,
+    countryCurrencies: process.env.COUNTRY_CURRENCY_MAP_JSON,
+    countryDelivery: process.env.COUNTRY_DELIVERY_ESTIMATES_JSON,
   };
   try {
     process.env.ALLOWED_SHIPPING_COUNTRIES = "IN,US";
+    process.env.COUNTRY_CURRENCY_MAP_JSON = JSON.stringify({ IN: "INR", US: "USD" });
+    process.env.COUNTRY_DELIVERY_ESTIMATES_JSON = JSON.stringify({ IN: { standard: "3–5 days", express: "1–2 days" }, US: { standard: "8–12 days", express: "4–6 days" } });
     process.env.COUNTRY_SHIPPING_RATES_JSON = JSON.stringify({ IN: { standard: 5, express: 15 } });
     process.env.COUNTRY_TAX_RATE_BPS_JSON = JSON.stringify({ IN: 1000, US: 850 });
     assert.throws(() => readCommerceConfig(), (error) => error instanceof HttpError && error.status === 503);
