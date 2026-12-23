@@ -188,7 +188,7 @@ export function readCommerceConfig({ requireCod = false } = {}) {
 const FX_CACHE_TTL_MS = 6 * 60 * 60 * 1000;
 let fxCache = { rates: {}, date: "", fetchedAt: 0 };
 
-async function addDisplayCurrency(quote, country, currency) {
+async function addDisplayCurrency(quote, country, currency, config) {
   if (currency === "EUR") {
     return {
       ...quote,
@@ -201,7 +201,7 @@ async function addDisplayCurrency(quote, country, currency) {
       displayShipping: quote.shipping,
       displayTax: quote.tax,
       displayTotal: quote.total,
-      codAvailable: false,
+      codAvailable: config.codEnabled && config.codAllowedCountries.includes(country),
     };
   }
   let rate = Number(fxCache.rates[currency]);
@@ -240,7 +240,7 @@ async function addDisplayCurrency(quote, country, currency) {
     displayRate,
     displayRateDate: available ? rateDate : null,
     displayConversionAvailable: available,
-    codAvailable: false,
+    codAvailable: config.codEnabled && config.codAllowedCountries.includes(country),
     displaySubtotal: convert(quote.subtotal),
     displayDiscount: convert(quote.discount),
     displayShipping: convert(quote.shipping),
@@ -413,7 +413,7 @@ export async function createCheckoutQuote(db, body) {
   const config = readCommerceConfig();
   const products = await readProducts(db, input.items);
   const quote = computeQuote(input, products, config);
-  return addDisplayCurrency(quote, input.shippingAddress.country, config.countryCurrencies[input.shippingAddress.country]);
+  return addDisplayCurrency(quote, input.shippingAddress.country, config.countryCurrencies[input.shippingAddress.country], config);
 }
 
 export async function createCashOnDeliveryOrder({ db, uid, email, body, idempotencyKey }) {
