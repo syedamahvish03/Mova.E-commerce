@@ -12,9 +12,14 @@ import {
 process.env.STORE_CURRENCY = "EUR";
 process.env.STORE_ORIGIN_COUNTRY = "IN";
 process.env.ALLOWED_SHIPPING_COUNTRIES = "IN";
+process.env.COUNTRY_CURRENCY_MAP_JSON = JSON.stringify({ IN: "INR" });
+process.env.COUNTRY_DELIVERY_ESTIMATES_JSON = JSON.stringify({
+  IN: { standard: "3–5 working days", express: "1–2 working days" },
+});
 process.env.SHIPPING_RATES_JSON = JSON.stringify({ standard: 5, express: 15 });
 process.env.TAX_RATE_BPS = "1000";
 process.env.COD_ENABLED = "true";
+process.env.COD_ALLOWED_COUNTRIES = "IN";
 process.env.PROMO_CODES_JSON = JSON.stringify({
   MOVA10: { active: true, type: "percent", value: 10 },
 });
@@ -22,6 +27,15 @@ process.env.DELIVERY_ESTIMATES_JSON = JSON.stringify({
   standard: "3–5 working days",
   express: "1–2 working days",
 });
+
+globalThis.fetch = async (url) => {
+  const requested = new URL(String(url)).searchParams.get("symbols");
+  const rates = { INR: 90, USD: 1.1, AED: 3.9, SAR: 4.0, GBP: 0.85, CAD: 1.5, AUD: 1.6, SGD: 1.45 };
+  return {
+    ok: true,
+    json: async () => ({ base: "EUR", date: "2026-12-22", rates: { [requested]: rates[requested] } }),
+  };
+};
 
 class FakeReference {
   constructor(path, store) {
@@ -448,9 +462,16 @@ test("multi-country checkout uses explicit country-specific shipping and tax rat
     countries: process.env.ALLOWED_SHIPPING_COUNTRIES,
     countryShipping: process.env.COUNTRY_SHIPPING_RATES_JSON,
     countryTax: process.env.COUNTRY_TAX_RATE_BPS_JSON,
+    countryCurrencies: process.env.COUNTRY_CURRENCY_MAP_JSON,
+    countryDelivery: process.env.COUNTRY_DELIVERY_ESTIMATES_JSON,
   };
   try {
     process.env.ALLOWED_SHIPPING_COUNTRIES = "IN,US";
+    process.env.COUNTRY_CURRENCY_MAP_JSON = JSON.stringify({ IN: "INR", US: "USD" });
+    process.env.COUNTRY_DELIVERY_ESTIMATES_JSON = JSON.stringify({
+      IN: { standard: "3–5 days", express: "1–2 days" },
+      US: { standard: "8–12 days", express: "4–6 days" },
+    });
     process.env.COUNTRY_SHIPPING_RATES_JSON = JSON.stringify({
       IN: { standard: 5, express: 15 }, US: { standard: 12, express: 25 },
     });
@@ -464,12 +485,23 @@ test("multi-country checkout uses explicit country-specific shipping and tax rat
     assert.equal(india.tax, 9.5);
     assert.equal(us.shipping, 12);
     assert.equal(us.tax, 8.67);
+    assert.equal(india.displayCurrency, "INR");
+    assert.equal(india.displayTotal, 18405);
+    assert.equal(india.displayConversionAvailable, true);
+    assert.equal(india.codAvailable, true);
+    assert.equal(us.displayCurrency, "USD");
+    assert.equal(us.displayTotal, 119.9);
+    assert.equal(us.codAvailable, false);
   } finally {
     process.env.ALLOWED_SHIPPING_COUNTRIES = previous.countries;
     if (previous.countryShipping === undefined) delete process.env.COUNTRY_SHIPPING_RATES_JSON;
     else process.env.COUNTRY_SHIPPING_RATES_JSON = previous.countryShipping;
     if (previous.countryTax === undefined) delete process.env.COUNTRY_TAX_RATE_BPS_JSON;
     else process.env.COUNTRY_TAX_RATE_BPS_JSON = previous.countryTax;
+    if (previous.countryCurrencies === undefined) delete process.env.COUNTRY_CURRENCY_MAP_JSON;
+    else process.env.COUNTRY_CURRENCY_MAP_JSON = previous.countryCurrencies;
+    if (previous.countryDelivery === undefined) delete process.env.COUNTRY_DELIVERY_ESTIMATES_JSON;
+    else process.env.COUNTRY_DELIVERY_ESTIMATES_JSON = previous.countryDelivery;
   }
 });
 
@@ -495,6 +527,10 @@ test("multi-country configuration refuses missing country-specific tax or shippi
     else process.env.COUNTRY_SHIPPING_RATES_JSON = previous.countryShipping;
     if (previous.countryTax === undefined) delete process.env.COUNTRY_TAX_RATE_BPS_JSON;
     else process.env.COUNTRY_TAX_RATE_BPS_JSON = previous.countryTax;
+    if (previous.countryCurrencies === undefined) delete process.env.COUNTRY_CURRENCY_MAP_JSON;
+    else process.env.COUNTRY_CURRENCY_MAP_JSON = previous.countryCurrencies;
+    if (previous.countryDelivery === undefined) delete process.env.COUNTRY_DELIVERY_ESTIMATES_JSON;
+    else process.env.COUNTRY_DELIVERY_ESTIMATES_JSON = previous.countryDelivery;
   }
 });
 
@@ -504,5 +540,7 @@ test("commerce configuration normalizes valid shipping rates and preserves expli
   assert.deepEqual(config.allowedCountries, ["IN"]);
   assert.deepEqual(config.shippingRates, { standard: 5, express: 15 });
   assert.equal(config.codEnabled, true);
+  assert.deepEqual(config.codAllowedCountries, ["IN"]);
+  assert.deepEqual(config.countryCurrencies, { IN: "INR" });
   assert.equal(config.currency, "EUR");
 });
