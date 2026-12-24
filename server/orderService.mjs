@@ -49,35 +49,38 @@ export function readCommerceConfig({ requireCod = false, requireLiveOrders = fal
     throw new HttpError(503, "ALLOWED_SHIPPING_COUNTRIES must contain unique two-letter country codes.");
   }
 
+  const activeCountriesRaw = process.env.ACTIVE_SHIPPING_COUNTRIES;
+  const activeCountries = activeCountriesRaw === undefined
+    ? [...allowedCountries]
+    : activeCountriesRaw.split(",").map((value) => value.trim().toUpperCase()).filter(Boolean);
+  if (activeCountries.some((country) => !allowedCountries.includes(country)) || new Set(activeCountries).size !== activeCountries.length) {
+    throw new HttpError(503, "ACTIVE_SHIPPING_COUNTRIES must contain unique countries from ALLOWED_SHIPPING_COUNTRIES.");
+  }
   const rawShippingRates = parseJsonEnv("SHIPPING_RATES_JSON", null);
-  if (!rawShippingRates || typeof rawShippingRates !== "object" || Array.isArray(rawShippingRates)) {
-    throw new HttpError(503, "SHIPPING_RATES_JSON must be an object with standard and express rates.");
+  let shippingRates = null;
+  if (rawShippingRates !== null) {
+    if (!rawShippingRates || typeof rawShippingRates !== "object" || Array.isArray(rawShippingRates)) throw new HttpError(503, "SHIPPING_RATES_JSON must be an object with standard and express rates.");
+    shippingRates = { standard: Number(rawShippingRates.standard), express: Number(rawShippingRates.express) };
+    if (Object.values(shippingRates).some((rate) => !Number.isFinite(rate) || rate < 0)) throw new HttpError(503, "SHIPPING_RATES_JSON standard and express rates must be finite, non-negative amounts.");
   }
-  const shippingRates = {
-    standard: Number(rawShippingRates.standard),
-    express: Number(rawShippingRates.express),
-  };
-  if (Object.values(shippingRates).some((rate) => !Number.isFinite(rate) || rate < 0)) {
-    throw new HttpError(503, "SHIPPING_RATES_JSON standard and express rates must be finite, non-negative amounts.");
-  }
-
   const countryShippingRates = parseJsonEnv("COUNTRY_SHIPPING_RATES_JSON", {});
   const countryTaxRateBps = parseJsonEnv("COUNTRY_TAX_RATE_BPS_JSON", {});
-  if (!countryShippingRates || typeof countryShippingRates !== "object" || Array.isArray(countryShippingRates) ||
-      !countryTaxRateBps || typeof countryTaxRateBps !== "object" || Array.isArray(countryTaxRateBps)) {
+  if (!countryShippingRates || typeof countryShippingRates !== "object" || Array.isArray(countryShippingRates) || !countryTaxRateBps || typeof countryTaxRateBps !== "object" || Array.isArray(countryTaxRateBps)) {
     throw new HttpError(503, "Country-specific shipping and tax settings must be valid JSON objects.");
   }
-  if (allowedCountries.length > 1) {
-    for (const country of allowedCountries) {
-      const rates = countryShippingRates[country];
-      const tax = countryTaxRateBps[country];
-      if (!rates || typeof rates !== "object" || Array.isArray(rates) ||
-          ["standard", "express"].some((method) => !Number.isFinite(Number(rates[method])) || Number(rates[method]) < 0)) {
-        throw new HttpError(503, `COUNTRY_SHIPPING_RATES_JSON must define non-negative standard and express rates for ${country}.`);
-      }
-      if (!/^\d+$/.test(String(tax ?? "")) || !Number.isInteger(Number(tax)) || Number(tax) < 0 || Number(tax) > 10000) {
-        throw new HttpError(503, `COUNTRY_TAX_RATE_BPS_JSON must define a tax rate from 0 to 10000 for ${country}.`);
-      }
+  const complianceApprovedCountries = (process.env.COUNTRY_COMPLIANCE_APPROVED ?? "").split(",").map((value) => value.trim().toUpperCase()).filter(Boolean);
+  if (new Set(complianceApprovedCountries).size !== complianceApprovedCountries.length || complianceApprovedCountries.some((country) => !allowedCountries.includes(country))) {
+    throw new HttpError(503, "COUNTRY_COMPLIANCE_APPROVED must contain unique countries from ALLOWED_SHIPPING_COUNTRIES.");
+  }
+  for (const country of activeCountries) {
+    const rates = activeCountriesRaw === undefined ? (countryShippingRates[country] ?? (activeCountries.length === 1 ? shippingRates : null)) : countryShippingRates[country];
+    const tax = activeCountriesRaw === undefined ? (countryTaxRateBps[country] ?? (activeCountries.length === 1 ? process.env.TAX_RATE_BPS : null)) : countryTaxRateBps[country];
+    if (activeCountriesRaw !== undefined && !complianceApprovedCountries.includes(country)) throw new HttpError(503, `Market ${country} cannot be activated before its tax, customs and consumer-compliance review is recorded.`);
+    if (!rates || typeof rates !== "object" || Array.isArray(rates) || ["standard", "express"].some((method) => !Number.isFinite(Number(rates[method])) || Number(rates[method]) < 0)) {
+      throw new HttpError(503, `Configure verified standard and express shipping rates for active market ${country}.`);
+    }
+    if (!/^\d+$/.test(String(tax ?? "")) || !Number.isInteger(Number(tax)) || Number(tax) < 0 || Number(tax) > 10000) {
+      throw new HttpError(503, `Configure a verified tax rate from 0 to 10000 basis points for active market ${country}.`);
     }
   }
   for (const [country, rates] of Object.entries(countryShippingRates)) {
@@ -136,7 +139,7 @@ export function readCommerceConfig({ requireCod = false, requireLiveOrders = fal
   if (!countryDeliveryEstimates || typeof countryDeliveryEstimates !== "object" || Array.isArray(countryDeliveryEstimates)) {
     throw new HttpError(503, "COUNTRY_DELIVERY_ESTIMATES_JSON must be a JSON object.");
   }
-  for (const country of allowedCountries) {
+  for (const country of activeCountries) {
     const estimate = countryDeliveryEstimates[country];
     if (!estimate || typeof estimate !== "object" || Array.isArray(estimate) ||
         ["standard", "express"].some((method) => typeof estimate[method] !== "string" || !estimate[method].trim())) {
@@ -149,9 +152,9 @@ export function readCommerceConfig({ requireCod = false, requireLiveOrders = fal
     }
   }
 
-  const taxRateBpsRaw = requiredEnv("TAX_RATE_BPS");
-  const taxRateBps = Number(taxRateBpsRaw);
-  if (!/^\d+$/.test(taxRateBpsRaw) || !Number.isInteger(taxRateBps) || taxRateBps < 0 || taxRateBps > 10000) {
+  const taxRateBpsRaw = process.env.TAX_RATE_BPS?.trim() ?? "";
+  const taxRateBps = taxRateBpsRaw === "" ? null : Number(taxRateBpsRaw);
+  if (taxRateBpsRaw !== "" && (!/^\d+$/.test(taxRateBpsRaw) || !Number.isInteger(taxRateBps) || taxRateBps < 0 || taxRateBps > 10000)) {
     throw new HttpError(503, "TAX_RATE_BPS must be an integer from 0 to 10000.");
   }
 
@@ -180,11 +183,13 @@ export function readCommerceConfig({ requireCod = false, requireLiveOrders = fal
     originCountry,
     brandCode,
     allowedCountries,
+    activeCountries,
     shippingRates,
     countryShippingRates,
     taxRateBps,
     countryTaxRateBps,
     countryCurrencies,
+    complianceApprovedCountries,
     countryDeliveryEstimates,
     codEnabled,
     liveOrdersEnabled,
@@ -318,8 +323,8 @@ export function validateCheckoutInput(body) {
 }
 
 function computeQuote(input, products, config) {
-  if (!config.allowedCountries.includes(input.shippingAddress.country)) {
-    throw new HttpError(400, "We do not currently ship to the selected country.");
+  if (!config.allowedCountries.includes(input.shippingAddress.country) || !config.activeCountries.includes(input.shippingAddress.country)) {
+    throw new HttpError(400, "Checkout is not yet available for this destination. Please contact MOVA for availability.");
   }
 
   const lines = [];
@@ -430,7 +435,7 @@ export async function createCheckoutQuote(db, body) {
 export async function createCashOnDeliveryOrder({ db, uid, email, body, idempotencyKey }) {
   const input = validateCheckoutInput(body);
   const config = readCommerceConfig({ requireCod: true, requireLiveOrders: true });
-  if (!config.codAllowedCountries.includes(input.shippingAddress.country)) {
+  if (!config.codAllowedCountries.includes(input.shippingAddress.country) || !config.activeCountries.includes(input.shippingAddress.country)) {
     throw new HttpError(400, "Cash on delivery is not available for the selected destination.");
   }
   if (!/^[A-Za-z0-9_-]{12,100}$/.test(String(idempotencyKey ?? ""))) {

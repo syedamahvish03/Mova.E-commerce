@@ -27,7 +27,9 @@ The seed script deliberately creates products as drafts with zero stock. This pr
 - `APP_ORIGINS` — comma-separated exact storefront origins; required in production
 - `STORE_CURRENCY=EUR` — catalogue prices and order records remain EUR
 - `STORE_ORIGIN_COUNTRY=IN` — MOVA's dispatch origin, currently India
-- `ALLOWED_SHIPPING_COUNTRIES` — initial shortlist: IN, AE, GB, DE, FR, CA, AU; each country is only launchable after its tax, carrier and delivery rules are configured
+- `ALLOWED_SHIPPING_COUNTRIES` — candidate shortlist: IN, AE, GB, DE, FR, CA, AU; this is not an enabled shipping list
+- `ACTIVE_SHIPPING_COUNTRIES` — explicit, normally empty list of markets with verified country-specific shipping, tax and delivery settings; checkout rejects candidates not listed here
+- `COUNTRY_COMPLIANCE_APPROVED` — internal record of markets reviewed by a qualified adviser for seller tax, customs, consumer and returns obligations; never populate without that review
 - `SHIPPING_RATES_JSON` — default standard/express rates in EUR; currently intentionally blank
 - `TAX_RATE_BPS` — default verified tax rate in basis points; currently intentionally blank
 - `COUNTRY_SHIPPING_RATES_JSON` — destination-specific standard/express rates; currently intentionally blank

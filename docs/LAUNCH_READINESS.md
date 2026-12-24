@@ -52,3 +52,8 @@ The project can be developed and tested with free-tier accounts and test-mode in
 4. Add shipment creation, label, tracking and India-only COD reconciliation.
 5. A customer-facing Delivery & Returns summary page is implemented. Final legal returns wording, shipping/terms, cancellation, privacy, refund timing and country-specific consumer-rights content still require review before launch.
 6. Activate India first after verified GST/courier/payment details; add each export destination only after compliance checks.
+
+
+## Market activation gate (configuration hardening)
+
+The seven selected destinations are candidate markets, not enabled checkout destinations. `ACTIVE_SHIPPING_COUNTRIES` is intentionally blank in the example environment. The API now rejects checkout quotes and COD orders for candidate countries unless they are explicitly activated, have verified country-specific standard/express shipping, tax and delivery settings, and appear in `COUNTRY_COMPLIANCE_APPROVED` following qualified review. The health endpoint reports candidate and active countries separately. Do not activate any country merely because its currency code is mapped. Payment collection and shipment fulfilment are not yet end-to-end, so live orders and COD must remain disabled.

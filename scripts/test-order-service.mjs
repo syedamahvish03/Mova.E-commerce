@@ -12,6 +12,7 @@ import {
 process.env.STORE_CURRENCY = "EUR";
 process.env.STORE_ORIGIN_COUNTRY = "IN";
 process.env.ALLOWED_SHIPPING_COUNTRIES = "IN";
+delete process.env.ACTIVE_SHIPPING_COUNTRIES;
 process.env.COUNTRY_CURRENCY_MAP_JSON = JSON.stringify({ IN: "INR" });
 process.env.COUNTRY_DELIVERY_ESTIMATES_JSON = JSON.stringify({
   IN: { standard: "3–5 working days", express: "1–2 working days" },
@@ -583,4 +584,48 @@ test("commerce configuration normalizes valid shipping rates and preserves expli
   assert.deepEqual(config.codAllowedCountries, ["IN"]);
   assert.deepEqual(config.countryCurrencies, { IN: "INR" });
   assert.equal(config.currency, "EUR");
+});
+
+
+test("explicitly empty active-market list blocks quotes even when a country is on the candidate shortlist", async () => {
+  const previous = process.env.ACTIVE_SHIPPING_COUNTRIES;
+  process.env.ACTIVE_SHIPPING_COUNTRIES = "";
+  try {
+    await assert.rejects(createCheckoutQuote(new FakeFirestore({ "products/p01": product }), makeRequest(1)), (error) => error instanceof HttpError && error.status === 400 && /not yet available/.test(error.message));
+    const config = readCommerceConfig();
+    assert.deepEqual(config.allowedCountries, ["IN"]);
+    assert.deepEqual(config.activeCountries, []);
+  } finally {
+    if (previous === undefined) delete process.env.ACTIVE_SHIPPING_COUNTRIES;
+    else process.env.ACTIVE_SHIPPING_COUNTRIES = previous;
+  }
+});
+
+test("explicit active-market configuration requires compliance approval and explicit country rates", () => {
+  const previous = {
+    active: process.env.ACTIVE_SHIPPING_COUNTRIES, approved: process.env.COUNTRY_COMPLIANCE_APPROVED,
+    countryShipping: process.env.COUNTRY_SHIPPING_RATES_JSON, countryTax: process.env.COUNTRY_TAX_RATE_BPS_JSON,
+    countryDelivery: process.env.COUNTRY_DELIVERY_ESTIMATES_JSON,
+  };
+  try {
+    process.env.ACTIVE_SHIPPING_COUNTRIES = "IN";
+    process.env.COUNTRY_COMPLIANCE_APPROVED = "";
+    process.env.COUNTRY_SHIPPING_RATES_JSON = JSON.stringify({ IN: { standard: 5, express: 15 } });
+    process.env.COUNTRY_TAX_RATE_BPS_JSON = JSON.stringify({ IN: 500 });
+    process.env.COUNTRY_DELIVERY_ESTIMATES_JSON = JSON.stringify({ IN: { standard: "3–5 days", express: "1–2 days" } });
+    assert.throws(() => readCommerceConfig(), (error) => error instanceof HttpError && /compliance review/.test(error.message));
+    process.env.COUNTRY_COMPLIANCE_APPROVED = "IN";
+    const config = readCommerceConfig();
+    assert.deepEqual(config.activeCountries, ["IN"]);
+    assert.deepEqual(config.complianceApprovedCountries, ["IN"]);
+  } finally {
+    for (const [key, value] of Object.entries({
+      ACTIVE_SHIPPING_COUNTRIES: previous.active, COUNTRY_COMPLIANCE_APPROVED: previous.approved,
+      COUNTRY_SHIPPING_RATES_JSON: previous.countryShipping, COUNTRY_TAX_RATE_BPS_JSON: previous.countryTax,
+      COUNTRY_DELIVERY_ESTIMATES_JSON: previous.countryDelivery,
+    })) {
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
+  }
 });
