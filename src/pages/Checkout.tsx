@@ -128,7 +128,7 @@ export function Checkout() {
     promoCode: promoOk ? promo.trim().toUpperCase() : "",
   }), [bag, form.firstName, form.lastName, form.street, form.city, form.postal, form.country, form.phone, shipping, promoOk, promo]);
 
-  const hasUnavailableItems = catalogStatus !== "loading" && items.length !== bag.length;
+  const hasUnavailableItems = catalogStatus === "ready" && items.length !== bag.length;
   const quoteReady = catalogStatus === "ready" && commerceHealth?.commerceConfigured === true && Boolean(user?.uid) && !hasUnavailableItems;
   const checkoutReady = quoteReady && cashOnDeliveryAvailable;
 

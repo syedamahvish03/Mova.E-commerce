@@ -28,8 +28,9 @@ export function BagDrawer() {
   const storeProducts = useCatalogStore((s) => s.products);
   const catalogStatus = useCatalogStore((s) => s.catalogStatus);
   const catalogLoading = catalogStatus === "loading";
+  const catalogReady = catalogStatus === "ready";
   const publishedProducts = storeProducts.filter((product) => product.status === "published");
-  const unavailableItems = catalogLoading ? [] : bag.filter((item) => {
+  const unavailableItems = !catalogReady ? [] : bag.filter((item) => {
     const product = publishedProducts.find((candidate) => candidate.id === item.productId);
     return !product || !product.sizes.includes(item.size) || !product.colors.some((color) => color.id === item.colorId);
   });
@@ -93,8 +94,8 @@ export function BagDrawer() {
                   <ul className="space-y-7">
                     {bag.map((item) => {
                       const p = publishedProducts.find((product) => product.id === item.productId && product.sizes.includes(item.size) && product.colors.some((color) => color.id === item.colorId));
-                      if (!p && catalogLoading) return (
-                        <li key={item.key} className="border border-line bg-parchment p-3 text-[12px] text-espresso/60" role="status">Checking this item against the live catalogue…</li>
+                      if (!p && !catalogReady) return (
+                        <li key={item.key} className="border border-line bg-parchment p-3 text-[12px] text-espresso/60" role="status">{catalogLoading ? "Checking this item against the live catalogue…" : "The live catalogue is unavailable. Reconnect before changing this item."}</li>
                       );
                       if (!p) return (
                         <li key={item.key} className="flex items-center justify-between gap-3 border border-amber-700/25 bg-amber-50/60 p-3 text-[12px] text-espresso/75">
