@@ -171,7 +171,7 @@ app.post("/api/checkout/quote", checkoutLimiter, authenticate, requireCustomer, 
 app.post("/api/shipping/india/rates", checkoutLimiter, authenticate, requireCustomer, async (req, res, next) => {
   try {
     const postcode = String(req.body?.deliveryPostcode ?? "").trim();
-    if (!/^\\d{6}$/.test(postcode)) throw new HttpError(400, "Enter a valid six-digit Indian delivery postcode.");
+    if (!/^\d{6}$/.test(postcode)) throw new HttpError(400, "Enter a valid six-digit Indian delivery postcode.");
     const items = req.body?.items;
     if (!Array.isArray(items) || items.length < 1 || items.length > 10) throw new HttpError(400, "Rate quotes support 1 to 10 packed shoe boxes per request.");
     const quantities = items.map((item) => ({ productId: String(item?.productId ?? ""), quantity: Number(item?.quantity) }));
