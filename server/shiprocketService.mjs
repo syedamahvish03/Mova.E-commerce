@@ -53,7 +53,7 @@ export async function getShiprocketCourierRates({
   fetchImpl = fetch,
 }) {
   const pickupPostcode = required("SHIPROCKET_PICKUP_POSTCODE");
-  if (!/^\\d{6}$/.test(pickupPostcode) || !/^\\d{6}$/.test(String(deliveryPostcode ?? ""))) {
+  if (!/^\d{6}$/.test(pickupPostcode) || !/^\d{6}$/.test(String(deliveryPostcode ?? ""))) {
     throw new Error("Shiprocket pickup and delivery postcodes must be six digits.");
   }
   const weightKg = positiveNumber(weightGrams, "Packed parcel weight") / 1000;

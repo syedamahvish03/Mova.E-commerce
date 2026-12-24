@@ -13,7 +13,7 @@
     "test:firestore-rules": "firebase emulators:exec --only firestore --project demo-mova-rules \"node scripts/test-firestore-rules.mjs\"",
     "start:api": "node server/index.mjs",
     "dev:api": "node --watch server/index.mjs",
-    "check:server": "node --check server/index.mjs && node --check server/orderService.mjs",
+    "check:server": "node --check server/index.mjs && node --check server/orderService.mjs && node --check server/shiprocketService.mjs",
     "test:commerce-api": "node --test scripts/test-order-service.mjs",
     "check:types": "tsc --noEmit -p tsconfig.json",
     "test:seed-loader": "node --test scripts/test-seed-loader.mjs",
@@ -51,4 +51,4 @@
     "@types/express": "^5.0.0",
     "@types/cors": "^2.8.17"
   }
-}\n
+}

@@ -168,7 +168,47 @@ app.post("/api/checkout/quote", checkoutLimiter, authenticate, requireCustomer, 
   }
 });
 
-app.post("/api/shipping/india/rates", checkoutLimiter, authenticate, requireCustomer, async (req, res, next) => {\n  try {\n    const postcode = String(req.body?.deliveryPostcode ?? "").trim();\n    if (!/^\\d{6}$/.test(postcode)) throw new HttpError(400, "Enter a valid six-digit Indian delivery postcode.");\n    const items = req.body?.items;\n    if (!Array.isArray(items) || items.length < 1 || items.length > 10) throw new HttpError(400, "Rate quotes support 1 to 10 packed shoe boxes per request.");\n    const quantities = items.map((item) => ({ productId: String(item?.productId ?? ""), quantity: Number(item?.quantity) }));\n    if (quantities.some((item) => !/^[A-Za-z0-9_-]{1,100}$/.test(item.productId) || !Number.isInteger(item.quantity) || item.quantity < 1 || item.quantity > 10) || quantities.reduce((sum, item) => sum + item.quantity, 0) > 10) {\n      throw new HttpError(400, "Each item must have a valid product and quantity; a maximum of 10 parcels can be quoted.");\n    }\n    const uniqueIds = [...new Set(quantities.map((item) => item.productId))];\n    const snapshots = await Promise.all(uniqueIds.map((id) => db.collection("products").doc(id).get()));\n    const products = new Map();\n    snapshots.forEach((snapshot, index) => { if (snapshot.exists) products.set(uniqueIds[index], snapshot.data()); });\n    const parcels = [];\n    for (const item of quantities) {\n      const product = products.get(item.productId);\n      if (!product || product.status !== "published") throw new HttpError(409, "A selected product is no longer available.");\n      const measurements = [product.packedWeightGrams, product.packedLengthCm, product.packedWidthCm, product.packedHeightCm];\n      if (measurements.some((value) => !Number.isFinite(Number(value)) || Number(value) <= 0)) {\n        throw new HttpError(409, `Add measured packed-box weight and dimensions for ${String(product.name ?? "every selected product")} before requesting a courier quote.`);\n      }\n      for (let unit = 0; unit < item.quantity; unit += 1) {\n        const rates = await getShiprocketCourierRates({ deliveryPostcode: postcode, weightGrams: product.packedWeightGrams, lengthCm: product.packedLengthCm, widthCm: product.packedWidthCm, heightCm: product.packedHeightCm });\n        if (rates.length === 0) throw new HttpError(409, `No Shiprocket courier is available for ${String(product.name ?? "a selected parcel")} to this postcode.`);\n        parcels.push({ productId: item.productId, productName: String(product.name ?? "MOVA footwear"), couriers: rates });\n      }\n    }\n    const cheapest = parcels.reduce((sum, parcel) => sum + parcel.couriers[0].rate, 0);\n    const fastest = parcels.reduce((sum, parcel) => {\n      const choices = parcel.couriers.filter((courier) => Number.isFinite(courier.estimatedDays));\n      const selected = choices.sort((a, b) => a.estimatedDays - b.estimatedDays || a.rate - b.rate)[0] ?? parcel.couriers[0];\n      return sum + selected.rate;\n    }, 0);\n    return res.json({ currency: "INR", parcelCount: parcels.length, standard: cheapest, express: fastest, parcels: parcels.map((parcel) => ({ productId: parcel.productId, productName: parcel.productName, couriers: parcel.couriers })) });\n  } catch (error) {\n    return next(error);\n  }\n});\n\napp.post("/api/orders", checkoutLimiter, authenticate, requireCustomer, async (req, res, next) => {
+app.post("/api/shipping/india/rates", checkoutLimiter, authenticate, requireCustomer, async (req, res, next) => {
+  try {
+    const postcode = String(req.body?.deliveryPostcode ?? "").trim();
+    if (!/^\\d{6}$/.test(postcode)) throw new HttpError(400, "Enter a valid six-digit Indian delivery postcode.");
+    const items = req.body?.items;
+    if (!Array.isArray(items) || items.length < 1 || items.length > 10) throw new HttpError(400, "Rate quotes support 1 to 10 packed shoe boxes per request.");
+    const quantities = items.map((item) => ({ productId: String(item?.productId ?? ""), quantity: Number(item?.quantity) }));
+    if (quantities.some((item) => !/^[A-Za-z0-9_-]{1,100}$/.test(item.productId) || !Number.isInteger(item.quantity) || item.quantity < 1 || item.quantity > 10) || quantities.reduce((sum, item) => sum + item.quantity, 0) > 10) {
+      throw new HttpError(400, "Each item must have a valid product and quantity; a maximum of 10 parcels can be quoted.");
+    }
+    const uniqueIds = [...new Set(quantities.map((item) => item.productId))];
+    const snapshots = await Promise.all(uniqueIds.map((id) => db.collection("products").doc(id).get()));
+    const products = new Map();
+    snapshots.forEach((snapshot, index) => { if (snapshot.exists) products.set(uniqueIds[index], snapshot.data()); });
+    const parcels = [];
+    for (const item of quantities) {
+      const product = products.get(item.productId);
+      if (!product || product.status !== "published") throw new HttpError(409, "A selected product is no longer available.");
+      const measurements = [product.packedWeightGrams, product.packedLengthCm, product.packedWidthCm, product.packedHeightCm];
+      if (measurements.some((value) => !Number.isFinite(Number(value)) || Number(value) <= 0)) {
+        throw new HttpError(409, `Add measured packed-box weight and dimensions for ${String(product.name ?? "every selected product")} before requesting a courier quote.`);
+      }
+      for (let unit = 0; unit < item.quantity; unit += 1) {
+        const rates = await getShiprocketCourierRates({ deliveryPostcode: postcode, weightGrams: product.packedWeightGrams, lengthCm: product.packedLengthCm, widthCm: product.packedWidthCm, heightCm: product.packedHeightCm });
+        if (rates.length === 0) throw new HttpError(409, `No Shiprocket courier is available for ${String(product.name ?? "a selected parcel")} to this postcode.`);
+        parcels.push({ productId: item.productId, productName: String(product.name ?? "MOVA footwear"), couriers: rates });
+      }
+    }
+    const cheapest = parcels.reduce((sum, parcel) => sum + parcel.couriers[0].rate, 0);
+    const fastest = parcels.reduce((sum, parcel) => {
+      const choices = parcel.couriers.filter((courier) => Number.isFinite(courier.estimatedDays));
+      const selected = choices.sort((a, b) => a.estimatedDays - b.estimatedDays || a.rate - b.rate)[0] ?? parcel.couriers[0];
+      return sum + selected.rate;
+    }, 0);
+    return res.json({ currency: "INR", parcelCount: parcels.length, standard: cheapest, express: fastest, parcels: parcels.map((parcel) => ({ productId: parcel.productId, productName: parcel.productName, couriers: parcel.couriers })) });
+  } catch (error) {
+    return next(error);
+  }
+});
+
+app.post("/api/orders", checkoutLimiter, authenticate, requireCustomer, async (req, res, next) => {
   try {
     const order = await createCashOnDeliveryOrder({
       db,
