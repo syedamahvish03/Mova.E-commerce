@@ -15,6 +15,7 @@ import {
 } from "./orderService.mjs";
 import { createImageKitUploadAuth } from "./mediaService.mjs";
 import { getShiprocketCourierRates } from "./shiprocketService.mjs";
+import { createIndiaTaxInclusivePreview } from "./indiaTaxService.mjs";
 
 function initializeFirebaseAdmin() {
   const raw = process.env.FIREBASE_SERVICE_ACCOUNT_JSON;
@@ -163,6 +164,22 @@ app.post("/api/checkout/quote", checkoutLimiter, authenticate, requireCustomer, 
   try {
     const quote = await createCheckoutQuote(db, req.body);
     return res.json(quote);
+  } catch (error) {
+    return next(error);
+  }
+});
+
+app.post("/api/checkout/india-pricing-preview", checkoutLimiter, authenticate, requireCustomer, async (req, res, next) => {
+  try {
+    const items = req.body?.items;
+    if (!Array.isArray(items) || items.length < 1 || items.length > 30) throw new HttpError(400, "Add between 1 and 30 items to preview India pricing.");
+    const quantities = items.map((item) => ({ productId: String(item?.productId ?? ""), quantity: Number(item?.quantity ?? item?.qty) }));
+    if (quantities.some((item) => !/^[A-Za-z0-9_-]{1,100}$/.test(item.productId) || !Number.isInteger(item.quantity) || item.quantity < 1 || item.quantity > 10)) throw new HttpError(400, "Each India pricing item needs a valid product and quantity.");
+    const ids = [...new Set(quantities.map((item) => item.productId))];
+    const snapshots = await Promise.all(ids.map((id) => db.collection("products").doc(id).get()));
+    const products = new Map();
+    snapshots.forEach((snapshot, index) => { if (snapshot.exists) products.set(ids[index], snapshot.data()); });
+    return res.json(createIndiaTaxInclusivePreview(quantities, products));
   } catch (error) {
     return next(error);
   }

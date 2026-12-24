@@ -57,6 +57,8 @@ jobs:
         run: npm run check:server
       - name: Test commerce pricing and order transactions
         run: npm run test:commerce-api
+      - name: Test India GST-inclusive pricing engine
+        run: npm run test:india-tax
       - name: Test Shiprocket courier-rate adapter
         run: npm run test:shipping-service
       - name: Test Razorpay payment adapter
