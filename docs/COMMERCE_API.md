@@ -6,7 +6,8 @@ The API is a separate Node service so it can run on a free external host without
 
 - `GET /health` — process health and payment readiness flags
 - `GET /api/admin/media/auth` — brand-admin-only, rate-limited, short-lived ImageKit upload signature (private key never leaves the server)
-- `POST /api/checkout/quote` — verifies published products, size variants, inventory, server prices, promotions, shipping, and tax\n- `POST /api/shipping/india/rates` — authenticated Shiprocket serviceability and live courier rates for up to 10 separately packed shoe boxes; requires measured packed dimensions and pickup/delivery postcodes
+- `POST /api/checkout/quote` — verifies published products, size variants, inventory, server prices, promotions, shipping, and tax
+- `POST /api/shipping/india/rates` — authenticated Shiprocket serviceability and live courier rates for up to 10 separately packed shoe boxes; requires measured packed dimensions and pickup/delivery postcodes
 - `POST /api/orders` — creates cash-on-delivery orders only when live orders and COD are explicitly enabled; stock is reserved transactionally and the Idempotency-Key prevents duplicate orders
 - `GET /api/admin/orders` — brand-admin order list
 - `PATCH /api/admin/orders/:orderId/status` — brand-admin fulfilment transitions; cancelling a pre-shipment order restores stock and each change is written to the protected audit log
@@ -31,7 +32,9 @@ The API is a separate Node service so it can run on a free external host without
 - `COD_ALLOWED_COUNTRIES=IN` — reserves COD eligibility for India only; it does not enable COD while the master switch is false
 - `PROMO_CODES_JSON` — optional server-owned promotion configuration
 - `DELIVERY_ESTIMATES_JSON` — optional server-owned delivery text
-- `SHIPROCKET_API_EMAIL`, `SHIPROCKET_API_PASSWORD`, `SHIPROCKET_PICKUP_POSTCODE` — server-only Shiprocket API-user credentials and verified six-digit pickup postcode; required for live Indian rate quotes\n- `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET` — server-only Razorpay credentials; use test-mode keys until the complete payment-order and webhook flow has passed testing\n- `IMAGEKIT_PUBLIC_KEY` and `IMAGEKIT_PRIVATE_KEY` — optional server-only credentials for signed product image uploads
+- `SHIPROCKET_API_EMAIL`, `SHIPROCKET_API_PASSWORD`, `SHIPROCKET_PICKUP_POSTCODE` — server-only Shiprocket API-user credentials and verified six-digit pickup postcode; required for live Indian rate quotes
+- `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET` — server-only Razorpay credentials; use test-mode keys until the complete payment-order and webhook flow has passed testing
+- `IMAGEKIT_PUBLIC_KEY` and `IMAGEKIT_PRIVATE_KEY` — optional server-only credentials for signed product image uploads
 
 The API accepts no real orders until `LIVE_ORDERS_ENABLED=true`; the server checks this independently of checkout UI state. COD additionally requires `COD_ENABLED=true` and a destination in `COD_ALLOWED_COUNTRIES`. A delivered COD order remains payment-pending until an administrator explicitly confirms that cash was actually collected; delivery alone is not proof of settlement. Online payments are not simulated and no card data is collected.
 
