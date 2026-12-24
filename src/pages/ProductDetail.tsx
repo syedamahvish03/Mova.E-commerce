@@ -32,6 +32,7 @@ export function ProductDetail() {
   const { touchRecentlyViewed, recentlyViewed } = useShop();
   const [becauseViewed, setBecauseViewed] = useState<Product[]>([]);
   const storeProducts = useCatalogStore((s) => s.products);
+  const catalogStatus = useCatalogStore((s) => s.catalogStatus);
   const publishedProducts = useMemo(() => storeProducts.filter((p) => p.status === "published"), [storeProducts]);
 
   useEffect(() => {
@@ -390,7 +391,7 @@ function ProductHero({ product }: { product: Product }) {
           <Button
             onClick={handleAdd}
             busy={adding}
-            disabled={!size && !product.madeToOrder}
+            disabled={(!size && !product.madeToOrder) || catalogStatus !== "ready" || !publishedProducts.some((item) => item.id === product.id)}
             className="flex-1"
             size="lg"
           >
@@ -400,6 +401,8 @@ function ProductHero({ product }: { product: Product }) {
               </span>
             ) : product.madeToOrder ? (
               "Commission a pair"
+            ) : catalogStatus !== "ready" ? (
+              "Checking availability…"
             ) : !size ? (
               "Select a size"
             ) : (
@@ -522,7 +525,7 @@ function ProductHero({ product }: { product: Product }) {
           </div>
           <button
             onClick={handleAdd}
-            disabled={!size && !product.madeToOrder}
+            disabled={(!size && !product.madeToOrder) || catalogStatus !== "ready" || !publishedProducts.some((item) => item.id === product.id)}
             className="shrink-0 bg-espresso px-7 py-3.5 text-[10.5px] font-medium uppercase tracking-[0.2em] text-ivory disabled:opacity-40"
           >
             {product.madeToOrder ? "Commission" : `Add · €${product.price.toLocaleString("en-IE")}`}

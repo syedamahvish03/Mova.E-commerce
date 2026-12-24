@@ -27,6 +27,8 @@ This document records the owner's current choices and the implementation default
 
 ## Current activation status
 
+- Storefront integration is implemented: live Firestore snapshots now feed the customer product, collection and category store; updates are reflected without a page refresh. Published-only queries, canonical document IDs, stock-derived availability, loading/error/retry states and automated catalogue contract tests are in place. The storefront continues to use the local seed catalogue only when Firebase is not configured. Firestore database contents still need an authorised brand-admin review before any SKU can be published; the seed process intentionally creates draft products with zero stock.
+
 - Destination list is limited to IN, AE, GB, DE, FR, CA and AU.
 - COD is scoped to IN but the master COD switch remains false.
 - Live orders remain false.

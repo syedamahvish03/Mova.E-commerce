@@ -149,6 +149,7 @@ export function ShopProvider({ children }: { children: ReactNode }) {
   const cloudSyncQueue = useRef<Promise<void>>(Promise.resolve());
   const [state, setState] = useState<PersistedState>(() => loadState(GUEST_STORAGE_KEY, false));
   const catalogProducts = useCatalogStore((s) => s.products);
+  const catalogStatus = useCatalogStore((s) => s.catalogStatus);
   const getPublishedProduct = useCallback(
     (productId: string) => catalogProducts.find((product) => product.id === productId && product.status === "published"),
     [catalogProducts]
@@ -348,7 +349,11 @@ export function ShopProvider({ children }: { children: ReactNode }) {
   const addToBag = useCallback(
     (productId: string, colorId: string, size: string, qty = 1) => {
       const product = getPublishedProduct(productId);
-      if (!product || !product.sizes.includes(size) || !product.colors.some((color) => color.id === colorId)) return;
+      if (!product) {
+        pushToast(catalogStatus === "loading" ? "Catalogue is still syncing" : "This piece is not currently available", catalogStatus === "loading" ? "Please try again in a moment." : "Refresh the collection and check availability again.", "neutral");
+        return;
+      }
+      if (!product.sizes.includes(size) || !product.colors.some((color) => color.id === colorId)) return;
       const safeQty = Number.isFinite(qty) ? Math.min(5, Math.max(1, Math.floor(qty))) : 1;
       const key = `${productId}|${colorId}|${size}`;
       setState((s) => {
@@ -366,7 +371,7 @@ export function ShopProvider({ children }: { children: ReactNode }) {
         "success"
       );
     },
-    [getPublishedProduct, pushToast]
+    [getPublishedProduct, pushToast, catalogStatus]
   );
 
   const updateBagQty = useCallback((key: string, qty: number) => {

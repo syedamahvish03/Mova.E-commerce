@@ -2,6 +2,12 @@
 
 The API is a separate Node service so it can run on a free external host without Firebase Cloud Functions or a Firebase Blaze upgrade. It uses Firebase Admin SDK only on the server; never place its service-account JSON in Vite variables or commit it.
 
+## Storefront catalogue data flow
+
+The customer storefront subscribes to Firestore in real time for the three public catalogue collections: published `products`, published `collections`, and active `categories`. Draft products and unpublished content are not requested by the customer client and remain protected by Firestore rules. The subscription waits for all three initial snapshots before marking the catalogue ready, then applies admin publication, stock, category and collection changes while the storefront is open. Firestore document IDs are canonical and override any embedded `id` field. Inventory availability is derived from per-size stock; made-to-order remains a separate state. The shop page waits for the initial live catalogue rather than relying on a fixed delay, and a connection notice offers retry without silently substituting mock catalogue records. Product detail, search, journal and recommendations also query the published Firestore collections. When Firebase is not configured, the existing local seed catalogue remains the development fallback.
+
+The seed script deliberately creates products as drafts with zero stock. This prevents fictional demo inventory from becoming purchasable. A brand administrator must verify actual SKU data, enter real stock or mark made-to-order, and publish each product before it appears publicly. The code integration does not itself publish products or fabricate inventory.
+
 ## Current endpoints
 
 - `GET /health` — process health and payment readiness flags

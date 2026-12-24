@@ -100,13 +100,17 @@ export function subscribePublicCatalog(
   let categories: Array<FirestoreRecord<DocumentData>> = [];
   const ready = new Set<string>();
   let stopped = false;
+  let failed = false;
 
   const publish = (key: string) => {
     ready.add(key);
-    if (!stopped && ready.size === 3) onData({ products, collections, categories });
+    if (!stopped && !failed && ready.size === 3) onData({ products, collections, categories });
   };
   const fail = (reason: unknown) => {
-    if (!stopped) onError(reason instanceof Error ? reason : new Error("The live catalogue could not be loaded."));
+    if (!stopped && !failed) {
+      failed = true;
+      onError(reason instanceof Error ? reason : new Error("The live catalogue could not be loaded."));
+    }
   };
 
   const stopProducts = onSnapshot(

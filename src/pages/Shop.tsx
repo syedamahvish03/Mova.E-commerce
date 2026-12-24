@@ -74,7 +74,6 @@ export function Shop() {
           }
         } else {
           setCollection(null);
-          setCollection(null);
         }
       } catch (error) {
         console.error("[MOVA] Collection could not be loaded:", error);
@@ -380,6 +379,8 @@ export function Shop() {
         <div>
           {loading || catalogLoading ? (
             <SkeletonGrid count={6} />
+          ) : catalogStatus === "error" ? (
+            <ErrorState title="The live catalogue is unavailable" body="Reconnect to the published MOVA catalogue using the notice above, then try again." />
           ) : slug && !collection ? (
             <EmptyState
               title="This collection isn't in the house"

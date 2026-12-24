@@ -53,6 +53,7 @@ export function Checkout() {
   const { bag, bagSubtotal, profile, pushToast, placeOrder } = useShop();
   const { user } = useAuth();
   const storeProducts = useCatalogStore((s) => s.products);
+  const catalogStatus = useCatalogStore((s) => s.catalogStatus);
   const publishedProducts = useMemo(() => storeProducts.filter((product) => product.status === "published"), [storeProducts]);
 
   const [step, setStep] = useState(0);
@@ -127,8 +128,8 @@ export function Checkout() {
     promoCode: promoOk ? promo.trim().toUpperCase() : "",
   }), [bag, form.firstName, form.lastName, form.street, form.city, form.postal, form.country, form.phone, shipping, promoOk, promo]);
 
-  const hasUnavailableItems = items.length !== bag.length;
-  const quoteReady = commerceHealth?.commerceConfigured === true && Boolean(user?.uid) && !hasUnavailableItems;
+  const hasUnavailableItems = catalogStatus !== "loading" && items.length !== bag.length;
+  const quoteReady = catalogStatus === "ready" && commerceHealth?.commerceConfigured === true && Boolean(user?.uid) && !hasUnavailableItems;
   const checkoutReady = quoteReady && cashOnDeliveryAvailable;
 
   useEffect(() => {
