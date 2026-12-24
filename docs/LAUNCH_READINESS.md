@@ -45,8 +45,8 @@ The project can be developed and tested with free-tier accounts and test-mode in
 ## Next implementation sequence
 
 1. Product records now support per-SKU HSN, confirmed GST rate, India tax-inclusive retail price in INR, and measured packed parcel weight/dimensions. The admin save path validates complete tax and parcel groups. The India tax-inclusive checkout engine still needs to be implemented and reviewed before activation.
-2. Add Shiprocket adapter for live domestic/international rate quotes and tracking. It must use the measured parcel data and verified pickup pincode; no manual fixed-rate fallback is enabled.
-3. Add Razorpay hosted checkout, server verification, signed webhooks, idempotent payment state transitions and refunds. Payment integration is not implemented and remains disabled.
+2. Domestic Shiprocket authentication and India courier serviceability/rate-quote adapter are implemented and covered by CI tests. The authenticated API endpoint quotes up to 10 separately packed shoe boxes using measured product parcel data and a verified pickup postcode. It is not yet wired into the checkout total, does not create shipments/labels or track parcels, and does not implement international Shiprocket X rate quotes.
+3. Server-side Razorpay adapter primitives are implemented and covered by CI tests: provider order creation, checkout-signature verification, raw-body webhook-signature verification and refund requests. The payment session endpoint remains disabled until Firestore pending-order reservation, webhook event deduplication, payment/order reconciliation, customer checkout UI and refund state transitions are implemented.
 4. Add shipment creation, label, tracking and India-only COD reconciliation.
-5. Add customer-visible shipping, delivery, returns/refunds, privacy and terms content.
+5. A customer-facing Delivery & Returns summary page is implemented. Final legal returns wording, shipping/terms, cancellation, privacy, refund timing and country-specific consumer-rights content still require review before launch.
 6. Activate India first after verified GST/courier/payment details; add each export destination only after compliance checks.
