@@ -6,7 +6,8 @@ The API is a separate Node service so it can run on a free external host without
 
 - `GET /health` — process health and payment readiness flags
 - `GET /api/admin/media/auth` — brand-admin-only, rate-limited, short-lived ImageKit upload signature (private key never leaves the server)
-- `POST /api/checkout/quote` — verifies published products, size variants, inventory, server prices, promotions, shipping, and tax
+- `POST /api/checkout/quote` — verifies published products, size variants, inventory, server EUR prices, promotions, shipping, and configured tax
+- `POST /api/checkout/india-pricing-preview` — authenticated, read-only INR preview using each published SKU's verified HSN, confirmed GST basis-point rate, and tax-inclusive India retail price; extracts embedded GST and deliberately excludes shipping
 - `POST /api/shipping/india/rates` — authenticated Shiprocket serviceability and live courier rates for up to 10 separately packed shoe boxes; requires measured packed dimensions and pickup/delivery postcodes
 - `POST /api/orders` — creates cash-on-delivery orders only when live orders and COD are explicitly enabled; stock is reserved transactionally and the Idempotency-Key prevents duplicate orders
 - `GET /api/admin/orders` — brand-admin order list
@@ -71,7 +72,7 @@ Do not accept a browser success redirect as proof of payment. The server must ve
 
 ## Tax, GST and export compliance
 
-Indian retail pricing should be **tax-inclusive** once MOVA's accountant confirms the applicable product rates and invoice treatment. The current API calculation is tax-exclusive, so do not activate it for real orders until tax-inclusive calculation and the correct per-product tax metadata are implemented and tested.
+Indian retail pricing should be **tax-inclusive**. An authenticated, read-only India pricing preview is now implemented and tested: it reads each published SKU's HSN, confirmed GST rate and INR retail price, extracts the GST already embedded in that price, and never adds GST a second time. It deliberately returns shipping as unquoted and is not an order, invoice or live checkout. The existing EUR checkout remains separate. The preview does not assign HSN/rates, calculate shipping GST, generate tax invoices, or enable order acceptance. Do not activate real India orders until an accountant confirms every SKU's classification, tax treatment including freight, and invoice requirements.
 
 Footwear classification depends on the product and applicable tariff entry. Government material published after the September 2025 GST Council changes states that footwear with sale value up to ₹2,500 per pair attracts 5% GST, while footwear above ₹2,500 remains at 18%. MOVA must classify each product by its correct HSN and applicable sale-value rule; do not set one blanket rate without checking every SKU and current notifications. See [Government GST Council/PIB footwear rate summary](https://gstcouncil.gov.in/sites/default/files/2025-09/press_release_press_information_bureau_0.pdf) and [CBIC rate schedules](https://cbic-gst.gov.in/hindi/gst-goods-services-rates.html).
 
