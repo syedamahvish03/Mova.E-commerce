@@ -31,7 +31,7 @@ async function readPublicCollection<T extends DocumentData>(
     query(collection(firestore, collectionName), filter)
   );
 
-  return snapshot.docs.map((item) => mapFirestoreRecord<T>(item.id, item.data()));
+  return snapshot.docs.map((item) => mapFirestoreRecord<T>(item.id, item.data() as T));
 }
 
 export function readPublishedProducts<T extends DocumentData = DocumentData>() {
