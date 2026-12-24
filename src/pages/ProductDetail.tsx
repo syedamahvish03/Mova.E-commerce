@@ -526,7 +526,7 @@ function ProductHero({ product }: { product: Product }) {
           </div>
           <button
             onClick={handleAdd}
-            disabled={(!size && !product.madeToOrder) || catalogStatus !== "ready" || !publishedProducts.some((item) => item.id === product.id)}
+            disabled={(!size && !product.madeToOrder) || catalogStatus !== "ready" || !publishedProduct}
             className="shrink-0 bg-espresso px-7 py-3.5 text-[10.5px] font-medium uppercase tracking-[0.2em] text-ivory disabled:opacity-40"
           >
             {product.madeToOrder ? "Commission" : `Add · €${product.price.toLocaleString("en-IE")}`}
