@@ -11,7 +11,7 @@ import type {
 import { DEFAULT_ATELIER_SETTINGS } from "@/lib/types/admin";
 import { CATEGORIES } from "@/lib/data/catalog";
 import { isFirebaseConfigured } from "@/lib/firebase";
-import { readActiveCategories, readPublishedCollections, readPublishedProducts, withInventoryAvailability } from "@/lib/services/firestoreCatalog";
+import { readActiveCategories, readPublishedCollections, readPublishedProducts, subscribePublicCatalog, withInventoryAvailability } from "@/lib/services/firestoreCatalog";
 import {
   deleteAdminCategory,
   deleteAdminCollection,
@@ -201,6 +201,8 @@ export const stockState = (p: AdminProduct): "out" | "low" | "in" => {
 /* ——— Store ——— */
 
 interface CatalogState {
+  catalogStatus: "loading" | "ready" | "error";
+  catalogError: string;
   products: AdminProduct[];
   collections: Collection[];
   categories: AdminCategory[];
@@ -254,6 +256,8 @@ const seedCategories = (): AdminCategory[] =>
   }));
 
 export const useCatalogStore = create<CatalogState>()((set, get) => ({
+  catalogStatus: isFirebaseConfigured ? "loading" : "ready",
+  catalogError: "",
   products: [],
   collections: [],
   categories: seedCategories(),
@@ -490,18 +494,69 @@ export async function hydrateAdminCatalogFromFirestore(): Promise<void> {
 }
 
 
-/** Hydrates the public storefront catalogue from Firestore without exposing drafts. */
+let stopPublicCatalog: (() => void) | null = null;
+
+/** Starts a live, published-only Firestore subscription for storefront data. */
+export function startPublicCatalogSubscription(): () => void {
+  stopPublicCatalog?.();
+  if (!isFirebaseConfigured) {
+    useCatalogStore.setState({ catalogStatus: "ready", catalogError: "" });
+    return () => undefined;
+  }
+
+  useCatalogStore.setState({ catalogStatus: "loading", catalogError: "" });
+  const stop = subscribePublicCatalog(
+    ({ products, collections, categories }) => {
+      useCatalogStore.setState({
+        products: products.map((product) => withInventoryAvailability(product)) as unknown as AdminProduct[],
+        collections: collections as unknown as Collection[],
+        categories: categories as unknown as AdminCategory[],
+        catalogStatus: "ready",
+        catalogError: "",
+      });
+    },
+    (error) => {
+      useCatalogStore.setState({
+        catalogStatus: "error",
+        catalogError: error.message || "The live catalogue could not be reached.",
+      });
+    },
+  );
+  stopPublicCatalog = stop;
+  return () => {
+    stop();
+    if (stopPublicCatalog === stop) stopPublicCatalog = null;
+  };
+}
+
+/** One-shot refresh retained for scripts and explicit retry flows. */
 export async function hydratePublicCatalogFromFirestore(): Promise<void> {
-  if (!isFirebaseConfigured) return;
-  const [products, collections, categories] = await Promise.all([
-    readPublishedProducts(),
-    readPublishedCollections(),
-    readActiveCategories(),
-  ]);
-  if (!products || !collections || !categories) return;
-  useCatalogStore.setState({
-    products: products.map((product) => withInventoryAvailability(product)) as unknown as AdminProduct[],
-    collections: collections as unknown as Collection[],
-    categories: categories as unknown as AdminCategory[],
-  });
+  if (!isFirebaseConfigured) {
+    useCatalogStore.setState({ catalogStatus: "ready", catalogError: "" });
+    return;
+  }
+  useCatalogStore.setState({ catalogStatus: "loading", catalogError: "" });
+  try {
+    const [products, collections, categories] = await Promise.all([
+      readPublishedProducts(),
+      readPublishedCollections(),
+      readActiveCategories(),
+    ]);
+    if (!products || !collections || !categories) {
+      throw new Error("Firebase is configured, but the public catalogue connection is unavailable.");
+    }
+    useCatalogStore.setState({
+      products: products.map((product) => withInventoryAvailability(product)) as unknown as AdminProduct[],
+      collections: collections as unknown as Collection[],
+      categories: categories as unknown as AdminCategory[],
+      catalogStatus: "ready",
+      catalogError: "",
+    });
+  } catch (error) {
+    useCatalogStore.setState({
+      catalogStatus: "error",
+      catalogError: error instanceof Error ? error.message : "The live catalogue could not be loaded.",
+    });
+    throw error;
+  }
 }

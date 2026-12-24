@@ -34,7 +34,7 @@ const delay = (ms = 420) => new Promise((r) => setTimeout(r, ms));
 export const apiFetchProducts = async (): Promise<Product[]> => {
   const remote = await readPublishedProducts<Product>();
   if (remote !== null) {
-    return remote.map(({ id, ...product }) => withInventoryAvailability({ ...product, id }) as Product);
+    return remote.map((product) => withInventoryAvailability(product) as Product);
   }
   await delay();
   return [...getLiveProducts()];
@@ -50,7 +50,7 @@ export const apiFetchProduct = async (
 export const apiFetchCollections = async (): Promise<Collection[]> => {
   const remote = await readPublishedCollections<Collection>();
   if (remote !== null) {
-    return remote.map(({ id, ...item }) => ({ ...item, id }) as Collection);
+    return remote as Collection[];
   }
   await delay(320);
   return [...getLiveCollections()];
@@ -66,7 +66,7 @@ export const apiFetchCollection = async (
 export const apiFetchStories = async (): Promise<EditorialStory[]> => {
   const remote = await readPublishedEditorials<EditorialStory>();
   if (remote !== null) {
-    return remote.map(({ id, ...story }) => ({ ...story, id }) as EditorialStory);
+    return remote as EditorialStory[];
   }
   await delay(320);
   return [...EDITORIALS];

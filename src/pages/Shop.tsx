@@ -39,6 +39,8 @@ export function Shop() {
 
   /* Live catalogue — the atelier's published pieces. */
   const storeProducts = useCatalogStore((s) => s.products);
+  const catalogStatus = useCatalogStore((s) => s.catalogStatus);
+  const catalogLoading = catalogStatus === "loading";
   const liveCategories = useCatalogStore((s) => s.categories);
   const liveCollections = useCatalogStore((s) => s.collections);
   const publishedProducts = useMemo(
@@ -72,7 +74,7 @@ export function Shop() {
           }
         } else {
           setCollection(null);
-          await new Promise((r) => setTimeout(r, 350));
+          setCollection(null);
         }
       } catch (error) {
         console.error("[MOVA] Collection could not be loaded:", error);
@@ -96,7 +98,7 @@ export function Shop() {
   }, [collection, publishedProducts]);
 
   const filtered = useMemo(() => {
-    if (loading) return [];
+    if (loading || catalogLoading) return [];
     let pool = basePool;
     if (!slug && filters.collectionId) {
       const c = liveCollections.find((x) => x.id === filters.collectionId);
@@ -107,7 +109,7 @@ export function Shop() {
       }
     }
     return sortProducts(filterProducts(pool, filters), sort);
-  }, [basePool, filters, sort, loading, slug, liveCollections, publishedProducts]);
+  }, [basePool, filters, sort, loading, catalogLoading, slug, liveCollections, publishedProducts]);
 
   const setParam = useCallback(
     (key: string, value: string | null) => {
@@ -215,7 +217,7 @@ export function Shop() {
             )}
           </button>
           <p className="hidden text-[12.5px] font-light text-espresso/55 lg:block">
-            {loading ? "Curating…" : `${filtered.length} piece${filtered.length === 1 ? "" : "s"}`}
+            {loading || catalogLoading ? "Curating…" : `${filtered.length} piece${filtered.length === 1 ? "" : "s"}`}
           </p>
         </div>
 
@@ -376,7 +378,7 @@ export function Shop() {
 
         {/* Grid */}
         <div>
-          {loading ? (
+          {loading || catalogLoading ? (
             <SkeletonGrid count={6} />
           ) : slug && !collection ? (
             <EmptyState

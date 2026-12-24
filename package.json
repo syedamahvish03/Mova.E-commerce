@@ -20,7 +20,8 @@
     "test:media-service": "node --test scripts/test-media-service.mjs",
     "test:shipping-service": "node --test scripts/test-shiprocket-service.mjs",
     "test:payment-service": "node --test scripts/test-razorpay-service.mjs",
-    "test:india-tax": "node --test scripts/test-india-tax-service.mjs"
+    "test:india-tax": "node --test scripts/test-india-tax-service.mjs",
+    "test:catalog": "node --test scripts/test-catalog-service.mjs"
   },
   "dependencies": {
     "clsx": "2.1.1",

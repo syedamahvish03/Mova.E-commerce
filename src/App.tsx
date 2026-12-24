@@ -11,7 +11,7 @@ import { ShopProvider } from "@/store/ShopContext";
 import { AuthProvider } from "@/store/AuthContext";
 import { AdminProvider, RequireAdmin } from "@/store/AdminContext";
 import { DeveloperProvider, RequireDeveloper } from "@/store/DeveloperContext";
-import { hydratePublicCatalogFromFirestore } from "@/store/catalogStore";
+import { startPublicCatalogSubscription, useCatalogStore } from "@/store/catalogStore";
 import { BRAND } from "@/lib/brand";
 import { MaintenanceAccess } from "@/pages/maintenance/MaintenanceAccess";
 import { MaintenanceDashboard } from "@/pages/maintenance/MaintenanceDashboard";
@@ -61,12 +61,24 @@ function BrandMetadata() {
 }
 
 function CatalogBootstrap() {
-  useEffect(() => {
-    void hydratePublicCatalogFromFirestore().catch((error) => {
-      console.error("[MOVA] Published catalogue could not be loaded from Firestore:", error);
-    });
-  }, []);
+  useEffect(() => startPublicCatalogSubscription(), []);
   return null;
+}
+
+function CatalogStatusNotice() {
+  const status = useCatalogStore((state) => state.catalogStatus);
+  const error = useCatalogStore((state) => state.catalogError);
+  if (status === "ready") return null;
+  return (
+    <div className={status === "error" ? "border-b border-amber-700/20 bg-amber-50 px-5 py-3 text-center text-[12px] text-amber-950" : "border-b border-line bg-parchment px-5 py-3 text-center text-[12px] text-espresso/60"} role="status">
+      {status === "loading" ? "Connecting to the live MOVA catalogue…" : (
+        <span>
+          The live catalogue could not be reached{error ? `: ${error}` : "."}{" "}
+          <button type="button" onClick={() => startPublicCatalogSubscription()} className="underline underline-offset-4">Try again</button>
+        </span>
+      )}
+    </div>
+  );
 }
 
 function ScrollToTop() {
@@ -85,6 +97,7 @@ function CustomerRoutes() {
   return (
     <div className="flex min-h-screen flex-col">
       <Header />
+      <CatalogStatusNotice />
       <AnimatePresence mode="wait">
         <motion.main
           key={location.pathname}
