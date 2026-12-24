@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { AnimatePresence, motion } from "framer-motion";
 import { useCatalogStore } from "@/store/catalogStore";
-import { createCashOnDeliveryOrder, fetchCommerceHealth, requestCheckoutQuote, type CheckoutQuote, type CheckoutRequest, type CommerceHealth } from "@/lib/services/commerceApi";
+import { createCashOnDeliveryOrder, fetchCommerceHealth, requestCheckoutQuote, requestIndiaPricingPreview, type CheckoutQuote, type CheckoutRequest, type CommerceHealth, type IndiaPricingPreview } from "@/lib/services/commerceApi";
 import { useShop } from "@/store/ShopContext";
 import { BRAND } from "@/lib/brand";
 import { useAuth } from "@/store/AuthContext";
@@ -71,6 +71,8 @@ export function Checkout() {
   const [commerceError, setCommerceError] = useState("");
   const [serverQuote, setServerQuote] = useState<CheckoutQuote | null>(null);
   const [quoteError, setQuoteError] = useState("");
+  const [indiaPricingPreview, setIndiaPricingPreview] = useState<IndiaPricingPreview | null>(null);
+  const [indiaPricingError, setIndiaPricingError] = useState("");
   const [isPlacing, setIsPlacing] = useState(false);
   const [placedOrder, setPlacedOrder] = useState<Order | null>(null);
   const idempotencyRef = useRef<{ fingerprint: string; key: string } | null>(null);
@@ -165,6 +167,21 @@ export function Checkout() {
   const displayedShipping = serverQuote?.shipping ?? ship.price;
   const displayedTax = serverQuote?.tax ?? 0;
   const displayedTotal = serverQuote?.total ?? total;
+
+  useEffect(() => {
+    if (step !== 3 || form.country.trim().toUpperCase() !== "IN" || !user?.uid || hasUnavailableItems) {
+      setIndiaPricingPreview(null);
+      setIndiaPricingError("");
+      return;
+    }
+    let active = true;
+    setIndiaPricingPreview(null);
+    setIndiaPricingError("");
+    requestIndiaPricingPreview(bag.map((item) => ({ productId: item.productId, quantity: item.qty })))
+      .then((preview) => { if (active) setIndiaPricingPreview(preview); })
+      .catch((error) => { if (active) setIndiaPricingError(error instanceof Error ? error.message : "India retail pricing is not yet configured for every item."); });
+    return () => { active = false; };
+  }, [step, form.country, user?.uid, hasUnavailableItems, bag]);
 
   /* ————— Validation ————— */
 
@@ -470,6 +487,9 @@ export function Checkout() {
                       />
                     )}
                     {serverQuote && <ReviewRow label="Order total (EUR)" value={formatPrice(serverQuote.total)} />}
+                    {indiaPricingPreview && <ReviewRow label="India retail (INR)" value={`${new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR" }).format(indiaPricingPreview.total)} · GST included ${new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR" }).format(indiaPricingPreview.taxIncluded)}`} />}
+                    {indiaPricingError && <ReviewRow label="India pricing" value={indiaPricingError} />}
+                    {indiaPricingPreview && <ReviewRow label="India price note" value="Tax-inclusive product preview only; carrier shipping and final invoice treatment are separate." />}
                   </div>
                   {quoteError && <p role="alert" className="mt-5 text-[12px] leading-relaxed text-espresso/70">{quoteError}</p>}
                   {!serverQuote && checkoutReady && !quoteError && <p className="mt-5 text-[12px] text-espresso/50">Verifying prices, stock, shipping and tax with the secure server…</p>}
@@ -588,6 +608,12 @@ export function Checkout() {
                 </div>
               )}
             </div>
+            {indiaPricingPreview && (
+              <div className="mt-4 border-t border-linedark/60 pt-4 text-[12px]">
+                <div className="flex justify-between"><span className="text-espresso/55">India retail preview · GST included</span><span className="text-espresso">{new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR" }).format(indiaPricingPreview.total)}</span></div>
+                <p className="mt-2 text-[11px] leading-relaxed text-espresso/50">Embedded GST: {new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR" }).format(indiaPricingPreview.taxIncluded)}. Shipping is quoted separately; this is not a final checkout total.</p>
+              </div>
+            )}
             <p className="mt-3 text-[11px] font-light text-espresso/45">
               Orders and payments remain in EUR. Any local-currency amount is an approximate reference conversion, not a payment quote.
             </p>

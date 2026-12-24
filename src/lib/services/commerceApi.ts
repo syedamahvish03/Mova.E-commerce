@@ -110,3 +110,32 @@ export async function requestCheckoutQuote(request: CheckoutRequest): Promise<Ch
 export async function createCashOnDeliveryOrder(request: CheckoutRequest, idempotencyKey: string): Promise<Order> {
   return authenticatedRequest("/api/orders", request, idempotencyKey) as Promise<Order>;
 }
+
+export interface IndiaPricingPreview {
+  country: "IN";
+  currency: "INR";
+  pricingMode: "tax_inclusive";
+  items: Array<{
+    productId: string;
+    name: string;
+    hsnCode: string;
+    gstRateBps: number;
+    quantity: number;
+    unitPriceInr: number;
+    lineTotalInr: number;
+    taxIncludedInr: number;
+    taxableValueInr: number;
+  }>;
+  subtotal: number;
+  taxIncluded: number;
+  taxableValue: number;
+  total: number;
+  shipping: null;
+  shippingStatus: string;
+  checkoutReady: false;
+  notice: string;
+}
+
+export async function requestIndiaPricingPreview(items: Array<{ productId: string; quantity: number }>): Promise<IndiaPricingPreview> {
+  return authenticatedRequest("/api/checkout/india-pricing-preview", { items }) as Promise<IndiaPricingPreview>;
+}
