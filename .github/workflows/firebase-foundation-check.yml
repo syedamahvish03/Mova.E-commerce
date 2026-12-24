@@ -59,6 +59,8 @@ jobs:
         run: npm run test:commerce-api
       - name: Test Shiprocket courier-rate adapter
         run: npm run test:shipping-service
+      - name: Test Razorpay payment adapter
+        run: npm run test:payment-service
       - name: Test secure media upload authentication
         run: npm run test:media-service
       - name: Set up Java for the Firestore emulator

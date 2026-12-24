@@ -11,7 +11,7 @@ The API is a separate Node service so it can run on a free external host without
 - `GET /api/admin/orders` — brand-admin order list
 - `PATCH /api/admin/orders/:orderId/status` — brand-admin fulfilment transitions; cancelling a pre-shipment order restores stock and each change is written to the protected audit log
 - `PATCH /api/admin/orders/:orderId/payment/collected` — brand-admin confirmation that cash was actually collected for a delivered COD order; updates customer and admin order records and writes an audit event
-- `POST /api/payments/session` — intentionally returns 503 until a hosted payment provider is selected, configured and integrated
+- `POST /api/payments/session` — intentionally returns 503 until payment-session creation is connected to the order reservation flow
 
 ## Required server environment
 
@@ -31,7 +31,7 @@ The API is a separate Node service so it can run on a free external host without
 - `COD_ALLOWED_COUNTRIES=IN` — reserves COD eligibility for India only; it does not enable COD while the master switch is false
 - `PROMO_CODES_JSON` — optional server-owned promotion configuration
 - `DELIVERY_ESTIMATES_JSON` — optional server-owned delivery text
-- `SHIPROCKET_API_EMAIL`, `SHIPROCKET_API_PASSWORD`, `SHIPROCKET_PICKUP_POSTCODE` — server-only Shiprocket API-user credentials and verified six-digit pickup postcode; required for live Indian rate quotes\n- `IMAGEKIT_PUBLIC_KEY` and `IMAGEKIT_PRIVATE_KEY` — optional server-only credentials for signed product image uploads
+- `SHIPROCKET_API_EMAIL`, `SHIPROCKET_API_PASSWORD`, `SHIPROCKET_PICKUP_POSTCODE` — server-only Shiprocket API-user credentials and verified six-digit pickup postcode; required for live Indian rate quotes\n- `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET` — server-only Razorpay credentials; use test-mode keys until the complete payment-order and webhook flow has passed testing\n- `IMAGEKIT_PUBLIC_KEY` and `IMAGEKIT_PRIVATE_KEY` — optional server-only credentials for signed product image uploads
 
 The API accepts no real orders until `LIVE_ORDERS_ENABLED=true`; the server checks this independently of checkout UI state. COD additionally requires `COD_ENABLED=true` and a destination in `COD_ALLOWED_COUNTRIES`. A delivered COD order remains payment-pending until an administrator explicitly confirms that cash was actually collected; delivery alone is not proof of settlement. Online payments are not simulated and no card data is collected.
 
@@ -64,7 +64,7 @@ Use **carrier-calculated rates** rather than invented fixed country prices. Shoe
 
 Recommended integration to evaluate first: **Razorpay Standard Payment Gateway**, using its hosted checkout and server-side payment verification/webhooks. It advertises no setup fee or annual maintenance fee, but successful transactions are charged: the published standard fee is 2% for many domestic methods and 3% for international cards, plus applicable GST and any FX/partner charges. Fees are not zero. Test mode can be used during development without processing real payments. International payment activation and business KYC are subject to Razorpay approval. See [Razorpay pricing](https://razorpay.com/pricing/) and [international payments](https://razorpay.com/international-payment-gateway-india/).
 
-Do not accept a browser success redirect as proof of payment. The server must verify the provider signature and webhook, then idempotently mark the order paid. Keep COD India-only and separate from online payment methods.
+Do not accept a browser success redirect as proof of payment. The server must verify the provider signature and webhook, then idempotently mark the order paid. Keep COD India-only and separate from online payment methods. A server-side Razorpay adapter now supports creating provider orders, verifying checkout signatures, verifying raw-body webhook signatures, and requesting refunds. The customer payment-session endpoint remains deliberately disabled: inventory reservation, persistent pending-order creation, webhook event deduplication, and payment-to-order reconciliation must be wired before it can be exposed.
 
 ## Tax, GST and export compliance
 
