@@ -32,7 +32,6 @@ export function ProductDetail() {
   const { touchRecentlyViewed, recentlyViewed } = useShop();
   const [becauseViewed, setBecauseViewed] = useState<Product[]>([]);
   const storeProducts = useCatalogStore((s) => s.products);
-  const catalogStatus = useCatalogStore((s) => s.catalogStatus);
   const publishedProducts = useMemo(() => storeProducts.filter((p) => p.status === "published"), [storeProducts]);
 
   useEffect(() => {
@@ -105,6 +104,8 @@ const GALLERY_LABELS = ["Main", "Side", "Back", "Top", "Sole", "Detail", "Editor
 function ProductHero({ product }: { product: Product }) {
   const { addToBag, toggleWishlist, isWishlisted, setOverlay, profile } = useShop();
   const storeProducts = useCatalogStore((s) => s.products);
+  const catalogStatus = useCatalogStore((s) => s.catalogStatus);
+  const publishedProduct = storeProducts.find((item) => item.id === product.id && item.status === "published");
   const [colorIdx, setColorIdx] = useState(0);
   const [size, setSize] = useState<string | null>(null);
   const [imageIdx, setImageIdx] = useState(0);
@@ -124,7 +125,7 @@ function ProductHero({ product }: { product: Product }) {
     null;
 
   const handleAdd = useCallback(() => {
-    if (!size) return;
+    if (!size || catalogStatus !== "ready" || !publishedProduct) return;
     setAdding(true);
     window.setTimeout(() => {
       addToBag(product.id, color.id, size);
@@ -133,7 +134,7 @@ function ProductHero({ product }: { product: Product }) {
       setOverlay("bagOpen", true);
       window.setTimeout(() => setAdded(false), 2600);
     }, 650);
-  }, [size, product.id, color.id, addToBag, setOverlay]);
+  }, [size, product.id, color.id, addToBag, setOverlay, catalogStatus, publishedProduct]);
 
   const moveZoom = (e: React.MouseEvent) => {
     const rect = imgRef.current?.getBoundingClientRect();
@@ -391,7 +392,7 @@ function ProductHero({ product }: { product: Product }) {
           <Button
             onClick={handleAdd}
             busy={adding}
-            disabled={(!size && !product.madeToOrder) || catalogStatus !== "ready" || !publishedProducts.some((item) => item.id === product.id)}
+            disabled={(!size && !product.madeToOrder) || catalogStatus !== "ready" || !publishedProduct}
             className="flex-1"
             size="lg"
           >
@@ -401,7 +402,7 @@ function ProductHero({ product }: { product: Product }) {
               </span>
             ) : product.madeToOrder ? (
               "Commission a pair"
-            ) : catalogStatus !== "ready" ? (
+            ) : catalogStatus !== "ready" || !publishedProduct ? (
               "Checking availability…"
             ) : !size ? (
               "Select a size"
