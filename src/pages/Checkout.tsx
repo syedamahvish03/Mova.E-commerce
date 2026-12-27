@@ -133,7 +133,7 @@ export function Checkout() {
     },
     shippingMethod: shipping as "standard" | "express",
     promoCode: promoOk ? promo.trim().toUpperCase() : "",
-  }), [bag, form.firstName, form.lastName, form.street, form.city, form.postal, form.country, form.phone, shipping, promoOk, promo]);
+  }), [bag, form.firstName, form.lastName, form.street, form.city, form.postal, form.country, form.stateCode, form.phone, shipping, promoOk, promo]);
 
   const hasUnavailableItems = catalogStatus === "ready" && items.length !== bag.length;
   const quoteReady = catalogStatus === "ready" && commerceHealth?.commerceConfigured === true && Boolean(user?.uid) && !hasUnavailableItems;
