@@ -80,3 +80,17 @@ test("Shiprocket COD quote explicitly sends cod=1 to serviceability", async () =
   assert.equal(new URL(calls[1].url).searchParams.get("cod"), "1");
   assert.equal(result[0].courierName, "COD Courier");
 });
+
+
+test("international serviceability fails closed without an explicitly enabled eligible plan", async () => {
+  process.env.SHIPROCKET_INTERNATIONAL_ENABLED = "false";
+  let called = false;
+  await assert.rejects(
+    (await import("../server/shiprocketService.mjs")).getShiprocketInternationalCourierRates({
+      deliveryCountry: "GB", weightGrams: 900,
+      fetchImpl: async () => { called = true; throw new Error("network should not be called"); },
+    }),
+    /disabled.*Advanced or Pro/i,
+  );
+  assert.equal(called, false);
+});

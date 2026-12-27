@@ -14,7 +14,7 @@ import {
   updateOrderStatus,
 } from "./orderService.mjs";
 import { createImageKitUploadAuth } from "./mediaService.mjs";
-import { getShiprocketCourierRates } from "./shiprocketService.mjs";
+import { getShiprocketCourierRates, getShiprocketInternationalCourierRates } from "./shiprocketService.mjs";
 import { createIndiaTaxInclusivePreview } from "./indiaTaxService.mjs";
 import { getProviderReadiness } from "./readinessService.mjs";
 import { reconcileRazorpayCapturedEvent } from "./paymentWebhookService.mjs";
@@ -247,6 +247,39 @@ app.post("/api/shipping/india/rates", checkoutLimiter, authenticate, requireCust
   } catch (error) {
     if (error instanceof HttpError) return next(error);
     return next(new HttpError(503, "Live India courier rates are unavailable. Verify Shiprocket credentials, pickup postcode and parcel measurements."));
+  }
+});
+
+app.post("/api/shipping/international/rates", checkoutLimiter, authenticate, requireCustomer, async (req, res, next) => {
+  try {
+    const country = String(req.body?.deliveryCountry ?? "").trim().toUpperCase();
+    const config = readCommerceConfig();
+    if (!config.allowedCountries.includes(country) || country === "IN") throw new HttpError(400, "Choose one of MOVA's supported international candidate markets.");
+    const items = req.body?.items;
+    if (!Array.isArray(items) || items.length < 1 || items.length > 10) throw new HttpError(400, "International quotes support 1 to 10 packed shoe boxes.");
+    const quantities = items.map((item) => ({ productId: String(item?.productId ?? ""), quantity: Number(item?.quantity) }));
+    if (quantities.some((item) => !/^[A-Za-z0-9_-]{1,100}$/.test(item.productId) || !Number.isInteger(item.quantity) || item.quantity < 1 || item.quantity > 10) || quantities.reduce((sum, item) => sum + item.quantity, 0) > 10) throw new HttpError(400, "Each item needs a valid product and quantity; a maximum of 10 parcels can be quoted.");
+    const ids = [...new Set(quantities.map((item) => item.productId))];
+    const snapshots = await Promise.all(ids.map((id) => db.collection("products").doc(id).get()));
+    const products = new Map();
+    snapshots.forEach((snapshot, index) => { if (snapshot.exists) products.set(ids[index], snapshot.data()); });
+    const parcels = [];
+    for (const item of quantities) {
+      const product = products.get(item.productId);
+      if (!product || product.status !== "published") throw new HttpError(409, "A selected product is no longer available.");
+      const weight = Number(product.packedWeightGrams);
+      const dimensions = [product.packedLengthCm, product.packedWidthCm, product.packedHeightCm];
+      if (!Number.isFinite(weight) || weight <= 0 || dimensions.some((value) => !Number.isFinite(Number(value)) || Number(value) <= 0)) throw new HttpError(409, "Measured packed-box weight and dimensions are required for every international parcel.");
+      for (let unit = 0; unit < item.quantity; unit += 1) {
+        const couriers = await getShiprocketInternationalCourierRates({ deliveryCountry: country, weightGrams: weight });
+        parcels.push({ productId: item.productId, productName: String(product.name ?? "MOVA footwear"), couriers });
+      }
+    }
+    if (parcels.some((parcel) => parcel.couriers.length === 0)) throw new HttpError(409, "No international courier service is available for one or more parcels.");
+    return res.json({ country, parcels, quoteOnly: true, checkoutReady: false, note: "International freight quote only. Import duties, taxes, customs clearance and final delivery eligibility require separate verification." });
+  } catch (error) {
+    if (error instanceof HttpError) return next(error);
+    return next(new HttpError(503, error instanceof Error ? error.message : "International courier rates are unavailable."));
   }
 });
 

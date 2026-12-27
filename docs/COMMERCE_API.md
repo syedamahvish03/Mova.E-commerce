@@ -117,3 +117,10 @@ Do not set `LIVE_ORDERS_ENABLED=true` until all of the following are complete:
 - `GET /api/admin/returns` lists recent return requests for brand-admin review.
 - `PATCH /api/admin/returns/:requestId/status` supports requested → approved/rejected and approved → received. Every decision is mirrored to the customer record and audited. Refunds and return-label creation are intentionally not exposed as status actions until a real provider operation is implemented and verified.
 - Shiprocket's published international serviceability API requires an Advanced or Pro account. Under MOVA's ₹0 policy, the international rate API must remain unavailable unless the owner later explicitly approves a qualifying plan; no guessed fixed international rates are permitted.
+
+
+## International courier quote foundation
+
+- `POST /api/shipping/international/rates` is a quote-only adapter for the configured candidate markets. It uses measured packed product weight, requests prepaid serviceability only (`cod=0`), and never creates a carrier order.
+- The adapter is disabled by default. Shiprocket documents this endpoint as requiring an Advanced or Pro plan; do not set `SHIPROCKET_INTERNATIONAL_ENABLED=true` unless an eligible plan is already available without spend and the owner explicitly authorizes it.
+- A returned courier quote is not a customs, duty, VAT/GST, import eligibility or delivery promise. International checkout remains disabled until those obligations are reviewed.

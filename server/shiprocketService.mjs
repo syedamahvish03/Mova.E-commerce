@@ -88,3 +88,53 @@ export async function getShiprocketCourierRates({
     Number.isFinite(courier.rate) && courier.rate >= 0
   ).sort((a, b) => a.rate - b.rate);
 }
+
+
+/**
+ * Shiprocket international serviceability is an account-plan-gated quote only.
+ * It never creates an order or books a shipment. Keep disabled under MOVA's
+ * zero-spend policy unless an eligible plan is already available at no cost
+ * and the owner explicitly authorizes use.
+ */
+export async function getShiprocketInternationalCourierRates({
+  deliveryCountry,
+  weightGrams,
+  fetchImpl = fetch,
+}) {
+  if (process.env.SHIPROCKET_INTERNATIONAL_ENABLED !== "true") {
+    throw new Error("Shiprocket international rates are disabled. The feature requires an eligible Advanced or Pro account plan and owner approval.");
+  }
+  const country = String(deliveryCountry ?? "").trim().toUpperCase();
+  if (!/^[A-Z]{2}$/.test(country) || country === "IN") {
+    throw new Error("Choose a valid international destination country.");
+  }
+  const pickupPostcode = required("SHIPROCKET_PICKUP_POSTCODE");
+  if (!/^\\d{6}$/.test(pickupPostcode)) throw new Error("Shiprocket pickup postcode must be six digits.");
+  const weightKg = positiveNumber(weightGrams, "Packed parcel weight") / 1000;
+  const token = await getToken(fetchImpl);
+  const query = new URLSearchParams({
+    delivery_country: country,
+    pickup_postcode: pickupPostcode,
+    cod: "0",
+    weight: String(weightKg),
+  });
+  const response = await fetchImpl(`${BASE_URL}/courier/international/serviceability?${query}`, {
+    headers: { Authorization: `Bearer ${token}`, Accept: "application/json" },
+    signal: AbortSignal.timeout(10_000),
+  });
+  const payload = await responseJson(response, "Shiprocket international courier serviceability");
+  const companies = payload?.data?.available_courier_companies;
+  if (!Array.isArray(companies)) throw new Error("Shiprocket returned an invalid international courier-rate response.");
+  return companies.map((courier) => ({
+    courierId: Number(courier.courier_company_id),
+    courierName: String(courier.courier_name ?? "International courier"),
+    rate: Number(courier.rate ?? courier.freight_charge),
+    currency: String(courier.currency ?? "INR").toUpperCase(),
+    estimatedDays: Number(courier.estimated_delivery_days ?? courier.etd),
+    etd: String(courier.etd ?? ""),
+  })).filter((courier) =>
+    Number.isInteger(courier.courierId) && courier.courierId > 0 &&
+    Number.isFinite(courier.rate) && courier.rate >= 0 &&
+    /^[A-Z]{3}$/.test(courier.currency)
+  ).sort((a, b) => a.rate - b.rate);
+}
