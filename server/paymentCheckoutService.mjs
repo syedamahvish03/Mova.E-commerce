@@ -178,9 +178,9 @@ export async function verifyRazorpayCheckoutPayment({ db, uid, orderId, paymentI
     if (order.paymentStatus === "paid" && order.razorpayPaymentId === paymentId) return { paid: true, alreadyPaid: true, orderId };
     if (order.paymentStatus !== "pending" || order.status === "cancelled") throw new HttpError(409, "This MOVA order is not awaiting payment.");
     const now = new Date().toISOString();
-    const patch = { paymentStatus: "paid", paymentProvider: "razorpay", razorpayPaymentId: paymentId, paidAt: now, updatedAt: now };
+    const patch = { paymentVerificationStatus: "signature_verified", paymentProvider: "razorpay", razorpayPaymentId: paymentId, paymentSignatureVerifiedAt: now, updatedAt: now };
     transaction.update(globalRef, patch);
     transaction.update(customerRef, patch);
-    return { paid: true, orderId };
+    return { verified: true, awaitingCaptureWebhook: true, orderId };
   });
 }

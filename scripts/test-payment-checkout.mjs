@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { createRazorpayCheckoutSession, verifyRazorpayCheckoutPayment } from "../server/paymentCheckoutService.mjs";
 import { HttpError } from "../server/orderService.mjs";
+import { createHmac } from "node:crypto";
 
 class FakeDb {
   constructor() { this.store = new Map(); }
@@ -72,4 +73,24 @@ test("payment callback requires a valid signature and linked customer order", as
   const db=setup();
   const session=await createRazorpayCheckoutSession({db,uid:"customer-1",email:"x",body,idempotencyKey:"payment-session-0005",fetchImpl:async()=>({ok:true,json:async()=>({id:"order_test456",amount:11550,currency:"EUR",status:"created"})})});
   await assert.rejects(verifyRazorpayCheckoutPayment({db,uid:"customer-1",orderId:session.orderId,paymentId:"pay_test123",razorpayOrderId:session.razorpayOrderId,signature:"bad"}),(e)=>e instanceof HttpError&&e.status===401);
+});
+
+test("valid checkout signature is recorded but payment remains pending until captured webhook", async () => {
+  const db = setup();
+  const session = await createRazorpayCheckoutSession({
+    db, uid:"customer-2", email:"customer@example.test", body,
+    idempotencyKey:"payment-session-0006",
+    fetchImpl: async () => ({ ok:true, json:async()=>({id:"order_test789",amount:11550,currency:"EUR",status:"created"}) }),
+  });
+  const paymentId = "pay_test789";
+  const signature = createHmac("sha256", "test_secret")
+    .update(`${session.razorpayOrderId}|${paymentId}`).digest("hex");
+  const result = await verifyRazorpayCheckoutPayment({
+    db, uid:"customer-2", orderId:session.orderId, paymentId,
+    razorpayOrderId:session.razorpayOrderId, signature,
+  });
+  assert.equal(result.verified, true);
+  assert.equal(result.awaitingCaptureWebhook, true);
+  assert.equal(db.store.get(`orders/${session.orderId}`).paymentStatus, "pending");
+  assert.equal(db.store.get(`orders/${session.orderId}`).paymentVerificationStatus, "signature_verified");
 });
