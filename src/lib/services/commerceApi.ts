@@ -37,6 +37,7 @@ export interface CheckoutRequest {
     city: string;
     postal: string;
     country: string;
+    stateCode?: string;
     phone: string;
   };
   shippingMethod: "standard" | "express";
