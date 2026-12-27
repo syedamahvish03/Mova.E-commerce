@@ -253,7 +253,7 @@ app.post("/api/shipping/india/rates", checkoutLimiter, authenticate, requireCust
 app.post("/api/shipping/india/cod-rates", checkoutLimiter, authenticate, requireCustomer, async (req, res, next) => {
   try {
     const postcode = String(req.body?.deliveryPostcode ?? "").trim();
-    if (!/^\\d{6}$/.test(postcode)) throw new HttpError(400, "Enter a valid six-digit Indian delivery postcode.");
+    if (!/^\d{6}$/.test(postcode)) throw new HttpError(400, "Enter a valid six-digit Indian delivery postcode.");
     const items = req.body?.items;
     if (!Array.isArray(items) || items.length < 1 || items.length > 10) throw new HttpError(400, "COD rate quotes support 1 to 10 shoe boxes.");
     const quantities = items.map((item) => ({ productId: String(item?.productId ?? ""), quantity: Number(item?.quantity) }));
