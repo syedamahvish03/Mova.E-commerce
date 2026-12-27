@@ -15,11 +15,14 @@ function calculateInclusiveTax(grossPaise, gstRateBps) {
   return Math.round(grossPaise * gstRateBps / (10000 + gstRateBps));
 }
 
-export function createIndiaTaxInclusivePreview(items, products) {
+export function createIndiaTaxInclusivePreview(items, products, supplyStateCode) {
   if (!Array.isArray(items) || items.length < 1 || items.length > 30 || !(products instanceof Map)) {
     throw new HttpError(400, "India pricing preview requires valid cart items and product records.");
   }
 
+  const stateCode = String(supplyStateCode ?? "").trim();
+  const validStateCodes = new Set(["01","02","03","04","05","06","07","08","09","10","11","12","13","14","15","16","17","18","19","20","21","22","23","24","25","26","27","28","29","30","31","32","33","34","35","36","37","38","97"]);
+  if (!validStateCodes.has(stateCode)) throw new HttpError(400, "Select a valid Indian state or union territory before reviewing GST.");
   const lines = items.map((item) => {
     const product = products.get(item.productId);
     if (!product || product.status !== "published") {
@@ -40,6 +43,9 @@ export function createIndiaTaxInclusivePreview(items, products) {
     }
     const lineGrossPaise = unitGrossPaise * quantity;
     const taxIncludedPaise = calculateInclusiveTax(lineGrossPaise, gstRateBps);
+    const cgstPaise = stateCode === "36" ? Math.round(taxIncludedPaise / 2) : 0;
+    const sgstPaise = stateCode === "36" ? taxIncludedPaise - cgstPaise : 0;
+    const igstPaise = stateCode === "36" ? 0 : taxIncludedPaise;
     return {
       productId: item.productId,
       name: String(product.name ?? "MOVA footwear"),
@@ -49,6 +55,9 @@ export function createIndiaTaxInclusivePreview(items, products) {
       unitPriceInr: unitGrossPaise / 100,
       lineTotalInr: lineGrossPaise / 100,
       taxIncludedInr: taxIncludedPaise / 100,
+      cgstInr: cgstPaise / 100,
+      sgstInr: sgstPaise / 100,
+      igstInr: igstPaise / 100,
       taxableValueInr: (lineGrossPaise - taxIncludedPaise) / 100,
     };
   });
@@ -57,11 +66,16 @@ export function createIndiaTaxInclusivePreview(items, products) {
   const taxPaise = lines.reduce((sum, line) => sum + Math.round(line.taxIncludedInr * 100), 0);
   return {
     country: "IN",
+    stateCode,
+    supplyType: stateCode === "36" ? "intra_state" : "inter_state",
     currency: "INR",
     pricingMode: "tax_inclusive",
     items: lines,
     subtotal: subtotalPaise / 100,
     taxIncluded: taxPaise / 100,
+    cgst: lines.reduce((sum, line) => sum + Math.round(line.cgstInr * 100), 0) / 100,
+    sgst: lines.reduce((sum, line) => sum + Math.round(line.sgstInr * 100), 0) / 100,
+    igst: lines.reduce((sum, line) => sum + Math.round(line.igstInr * 100), 0) / 100,
     taxableValue: (subtotalPaise - taxPaise) / 100,
     total: subtotalPaise / 100,
     shipping: null,

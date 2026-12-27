@@ -113,6 +113,8 @@ export async function createCashOnDeliveryOrder(request: CheckoutRequest, idempo
 
 export interface IndiaPricingPreview {
   country: "IN";
+  stateCode: string;
+  supplyType: "intra_state" | "inter_state";
   currency: "INR";
   pricingMode: "tax_inclusive";
   items: Array<{
@@ -124,10 +126,16 @@ export interface IndiaPricingPreview {
     unitPriceInr: number;
     lineTotalInr: number;
     taxIncludedInr: number;
+    cgstInr: number;
+    sgstInr: number;
+    igstInr: number;
     taxableValueInr: number;
   }>;
   subtotal: number;
   taxIncluded: number;
+  cgst: number;
+  sgst: number;
+  igst: number;
   taxableValue: number;
   total: number;
   shipping: null;
@@ -136,8 +144,8 @@ export interface IndiaPricingPreview {
   notice: string;
 }
 
-export async function requestIndiaPricingPreview(items: Array<{ productId: string; quantity: number }>): Promise<IndiaPricingPreview> {
-  return authenticatedRequest("/api/checkout/india-pricing-preview", { items }) as Promise<IndiaPricingPreview>;
+export async function requestIndiaPricingPreview(items: Array<{ productId: string; quantity: number }>, stateCode: string): Promise<IndiaPricingPreview> {
+  return authenticatedRequest("/api/checkout/india-pricing-preview", { items, stateCode }) as Promise<IndiaPricingPreview>;
 }
 
 export interface IndiaShippingRates {

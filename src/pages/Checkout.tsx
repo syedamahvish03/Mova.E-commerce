@@ -35,6 +35,7 @@ interface FormState {
   city: string;
   postal: string;
   country: string;
+  stateCode: string;
   phone: string;
 }
 
@@ -46,6 +47,7 @@ const EMPTY_FORM: FormState = {
   city: "",
   postal: "",
   country: "",
+  stateCode: "36",
   phone: "",
 };
 
@@ -126,6 +128,7 @@ export function Checkout() {
       city: form.city,
       postal: form.postal,
       country: form.country.trim().toUpperCase(),
+      stateCode: form.country.trim().toUpperCase() === "IN" ? form.stateCode : "",
       phone: form.phone,
     },
     shippingMethod: shipping as "standard" | "express",
@@ -182,11 +185,11 @@ export function Checkout() {
     let active = true;
     setIndiaPricingPreview(null);
     setIndiaPricingError("");
-    requestIndiaPricingPreview(bag.map((item) => ({ productId: item.productId, quantity: item.qty })))
+    requestIndiaPricingPreview(bag.map((item) => ({ productId: item.productId, quantity: item.qty })), form.stateCode)
       .then((preview) => { if (active) setIndiaPricingPreview(preview); })
       .catch((error) => { if (active) setIndiaPricingError(error instanceof Error ? error.message : "India retail pricing is not yet configured for every item."); });
     return () => { active = false; };
-  }, [step, form.country, user?.uid, hasUnavailableItems, bag]);
+  }, [step, form.country, form.stateCode, user?.uid, hasUnavailableItems, bag]);
 
   useEffect(() => {
     const postcode = form.postal.trim();
@@ -230,6 +233,7 @@ export function Checkout() {
       if (!form.lastName.trim()) e.lastName = "Required";
     }
     if (s === 1) {
+      if (form.country.trim().toUpperCase() === "IN" && !form.stateCode) e.stateCode = "Select your Indian state or union territory.";
       if (!form.street.trim()) e.street = "Required";
       if (!form.city.trim()) e.city = "Required";
       if (!form.postal.trim()) e.postal = "Required";
@@ -410,6 +414,18 @@ export function Checkout() {
                   <StepHeading n="02" title="Delivery" sub="Where the courier leaves nothing to chance." />
                   <div className="mt-7 space-y-5">
                     <Field label="Street & number" error={errors.street} value={form.street} onChange={(v) => setForm({ ...form, street: v })} />
+                    {form.country.toUpperCase() === "IN" && (
+                      <div>
+                        <label className="label-caps text-espresso/50" htmlFor="checkout-state">State / union territory</label>
+                        <select id="checkout-state" value={form.stateCode} onChange={(event) => setForm({ ...form, stateCode: event.target.value })} aria-invalid={!!errors.stateCode} className="mt-2 w-full border border-linedark bg-parchment px-4 py-3.5 text-[14px] font-light text-espresso">
+                          <option value="">Select state / UT</option>
+                          {[
+                            ["01","Jammu & Kashmir"],["02","Himachal Pradesh"],["03","Punjab"],["04","Chandigarh"],["05","Uttarakhand"],["06","Haryana"],["07","Delhi"],["08","Rajasthan"],["09","Uttar Pradesh"],["10","Bihar"],["11","Sikkim"],["12","Arunachal Pradesh"],["13","Nagaland"],["14","Manipur"],["15","Mizoram"],["16","Tripura"],["17","Meghalaya"],["18","Assam"],["19","West Bengal"],["20","Jharkhand"],["21","Odisha"],["22","Chhattisgarh"],["23","Madhya Pradesh"],["24","Gujarat"],["25","Daman & Diu"],["26","Dadra & Nagar Haveli"],["27","Maharashtra"],["28","Andhra Pradesh"],["29","Karnataka"],["30","Goa"],["31","Lakshadweep"],["32","Kerala"],["33","Tamil Nadu"],["34","Puducherry"],["35","Andaman & Nicobar Islands"],["36","Telangana"],["37","Andhra Pradesh (new code)"],["38","Ladakh"],["97","Other Territory"]
+                          ].map(([code, name]) => <option key={code} value={code}>{name}</option>)}
+                        </select>
+                        {errors.stateCode && <p className="mt-1.5 text-[11.5px] text-[#8a4030]">{errors.stateCode}</p>}
+                      </div>
+                    )}
                     <div className="grid gap-5 sm:grid-cols-2">
                       <Field label="City" error={errors.city} value={form.city} onChange={(v) => setForm({ ...form, city: v })} />
                       <Field label="Postal code" error={errors.postal} value={form.postal} onChange={(v) => setForm({ ...form, postal: v })} />
@@ -660,7 +676,7 @@ export function Checkout() {
             {indiaPricingPreview && (
               <div className="mt-4 border-t border-linedark/60 pt-4 text-[12px]">
                 <div className="flex justify-between"><span className="text-espresso/55">India retail preview · GST included</span><span className="text-espresso">{new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR" }).format(indiaPricingPreview.total)}</span></div>
-                <p className="mt-2 text-[11px] leading-relaxed text-espresso/50">Embedded GST: {new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR" }).format(indiaPricingPreview.taxIncluded)}. Enter a six-digit delivery postcode to request live carrier rates. Freight tax and final invoice treatment are not included; this is not a final checkout total.</p>
+                <p className="mt-2 text-[11px] leading-relaxed text-espresso/50">Embedded GST: {new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR" }).format(indiaPricingPreview.taxIncluded)} ({indiaPricingPreview.supplyType === "intra_state" ? "CGST + SGST" : "IGST"}). This preview uses the selected state and SKU tax metadata; it is not a tax invoice. Freight tax and final invoice treatment are not included.</p>
               </div>
             )}
             <p className="mt-3 text-[11px] font-light text-espresso/45">

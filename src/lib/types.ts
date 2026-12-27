@@ -162,6 +162,7 @@ export interface Address {
   city: string;
   postal: string;
   country: string;
+  stateCode?: string;
   phone: string;
 }
 
