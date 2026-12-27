@@ -10,7 +10,8 @@ This document records the owner's current choices and the implementation default
 - Local-currency conversion: approximate informational display only.
 - COD: India only.
 - Returns: MOVA covers wrong, damaged or defective items; customer pays a minimal/actual disclosed return cost for preference or size-related returns, subject to mandatory consumer rights.
-- Budget: avoid paid subscriptions and fixed software fees where possible; per-shipment freight and payment processing costs are unavoidable operating costs.
+- Budget: strict ₹0 spend unless the owner personally approves it. No paid subscriptions, billing activation, live payment, shipment booking or transaction is permitted without that approval.
+- Payments: prepare the Razorpay integration but keep the customer payment flow disabled and use test mode only until the owner approves activation.
 
 ## Recommended implementation choices
 
@@ -33,7 +34,8 @@ This document records the owner's current choices and the implementation default
 - COD is scoped to IN but the master COD switch remains false.
 - Live orders remain false.
 - Shipping prices, tax rates and delivery promises remain blank by design.
-- Online payment endpoint remains disabled.
+- Online payment endpoint remains disabled; Razorpay adapter and signed webhook reconciliation are prepared, but no customer payment session or live payment is enabled.
+- Secure customer return-request API is implemented for delivered orders; requests are stored as pending staff review and do not trigger labels or refunds.
 - No paid account, courier account, tax registration or payment provider has been created by this code change.
 
 ## Why the international countries are not activated yet
@@ -48,9 +50,9 @@ The project can be developed and tested with free-tier accounts and test-mode in
 
 1. Product records support per-SKU HSN, confirmed GST rate, India tax-inclusive retail price in INR, and measured packed parcel weight/dimensions. The admin save path validates complete tax and parcel groups. An authenticated, read-only India GST-inclusive pricing preview is implemented and tested; it extracts tax already included in each SKU price and keeps shipping separate. Tax classification, freight GST, invoice generation and full live checkout remain subject to accountant review.
 2. Domestic Shiprocket authentication and India courier serviceability/rate-quote adapter are implemented and covered by CI tests. The authenticated API endpoint quotes up to 10 separately packed shoe boxes using measured product parcel data and a verified pickup postcode. It is not yet wired into the checkout total, does not create shipments/labels or track parcels, and does not implement international Shiprocket X rate quotes.
-3. Server-side Razorpay adapter primitives are implemented and covered by CI tests: provider order creation, checkout-signature verification, raw-body webhook-signature verification and refund requests. The payment session endpoint remains disabled until Firestore pending-order reservation, webhook event deduplication, payment/order reconciliation, customer checkout UI and refund state transitions are implemented.
-4. Add shipment creation, label, tracking and India-only COD reconciliation.
-5. A customer-facing Delivery & Returns summary page is implemented. Final legal returns wording, shipping/terms, cancellation, privacy, refund timing and country-specific consumer-rights content still require review before launch.
+3. Server-side Razorpay adapter primitives and captured-payment webhook reconciliation are implemented and covered by CI tests: provider order creation, checkout-signature verification, raw-body webhook-signature verification, webhook event deduplication and refund requests. The payment session endpoint remains disabled until the EUR catalogue/order currency versus INR domestic settlement decision is resolved, Firestore pending-order reservation is implemented, and the customer checkout callback is tested in provider test mode.
+4. Add Shiprocket shipment creation, labels, AWB, tracking and India-only COD reconciliation. These provider actions must remain test-only or uncalled until the owner approves any charge.
+5. A customer-facing Delivery & Returns summary page and secure delivered-order return-request API are implemented. Remaining: customer return-request UI, staff review/decision workflow, label/refund integration, and final legal returns wording, shipping/terms, cancellation, privacy, refund timing and country-specific consumer-rights review.
 6. Activate India first after verified GST/courier/payment details; add each export destination only after compliance checks.
 
 

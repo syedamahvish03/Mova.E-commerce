@@ -20,7 +20,8 @@ The seed script deliberately creates products as drafts with zero stock. This pr
 - `GET /api/admin/orders` — brand-admin order list
 - `PATCH /api/admin/orders/:orderId/status` — brand-admin fulfilment transitions; cancelling a pre-shipment order restores stock and each change is written to the protected audit log
 - `PATCH /api/admin/orders/:orderId/payment/collected` — brand-admin confirmation that cash was actually collected for a delivered COD order; updates customer and admin order records and writes an audit event
-- `POST /api/payments/razorpay/webhook` — verifies Razorpay signatures against the exact raw request body, handles captured-payment events only, checks the payment amount/currency/order owner against Firestore, updates customer and admin order records in one transaction, and deduplicates provider retries using `razorpayWebhookEvents/{eventId}`. It requires a server-created `paymentOrderLinks/{razorpayOrderId}` mapping to a pending MOVA order.\n- `POST /api/payments/session` — intentionally returns 503 until the customer payment-session flow creates the pending order, reserves stock, and creates its Razorpay order/link atomically.
+- `POST /api/payments/razorpay/webhook` — verifies Razorpay signatures against the exact raw request body, handles captured-payment events only, checks the payment amount/currency/order owner against Firestore, updates customer and admin order records in one transaction, and deduplicates provider retries using `razorpayWebhookEvents/{eventId}`. It requires a server-created `paymentOrderLinks/{razorpayOrderId}` mapping to a pending MOVA order.
+- `POST /api/payments/session` — intentionally returns 503 until the customer payment-session flow creates the pending order, reserves stock, and creates its Razorpay order/link atomically.
 
 ## Required server environment
 
