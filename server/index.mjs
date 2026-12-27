@@ -71,7 +71,7 @@ app.use(cors({
   allowedHeaders: ["Authorization", "Content-Type", "Idempotency-Key"],
 }));
 // Razorpay signs the exact raw request bytes; mount this before JSON parsing.
-app.post("/api/payments/razorpay/webhook", express.raw({ type: "application/json", limit: "128kb" }), async (req, res, next) => {
+app.post("/api/payments/razorpay/webhook", rateLimit({ windowMs: 15 * 60 * 1000, limit: 120, standardHeaders: "draft-8", legacyHeaders: false }), express.raw({ type: "application/json", limit: "128kb" }), async (req, res, next) => {
   try {
     const signature = String(req.headers["x-razorpay-signature"] ?? "");
     if (!verifyRazorpayWebhookSignature({ rawBody: req.body, signature })) {
