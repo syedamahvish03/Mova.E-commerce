@@ -130,3 +130,10 @@ Do not set `LIVE_ORDERS_ENABLED=true` until all of the following are complete:
 - India checkout collects a state/union-territory code and passes it to the GST-inclusive product-price preview.
 - The preview splits configured GST into CGST + SGST only when the destination state matches the seller's verified GST registration state; otherwise it displays IGST. The seller registration state must be configured separately and is not inferred from dispatch origin. It still requires each SKU's HSN, GST rate and INR retail price to be verified by the business's tax adviser.
 - This is a pricing preview only, not a tax invoice or confirmation of legal place-of-supply treatment. Shipping/freight tax, export GST/LUT and invoicing remain launch blockers.
+
+## Razorpay checkout preparation
+
+- `POST /api/payments/session` now has a guarded test/live session workflow: it validates the checkout quote, reserves inventory transactionally, creates a Razorpay order, stores the provider-order mapping and releases stock if provider-order creation fails.
+- `POST /api/payments/razorpay/verify` verifies the checkout signature but deliberately does not mark the order paid. Fulfilment remains blocked until the signed `payment.captured` webhook reconciles the payment.
+- The endpoint is disabled unless `RAZORPAY_CHECKOUT_ENABLED=true`. Test mode requires a `rzp_test_` key. Live mode additionally requires `RAZORPAY_LIVE_APPROVED=true` and `LIVE_ORDERS_ENABLED=true`. The committed defaults keep all of these switches off.
+- No payment credentials are stored in the repository. International currencies such as EUR require the merchant's international-payments feature to be approved by Razorpay; Indian merchant settlement is INR. This is not activated by the code.

@@ -504,7 +504,7 @@ export function Checkout() {
                     </p>
                     <p className="mt-3 text-[13px] font-light leading-7 text-espresso/65">
                       {cashOnDeliveryAvailable
-                        ? `Your order will be verified by ${BRAND.name}'s server, stock will be reserved securely, and payment will be collected on delivery. Online payments will be enabled after a hosted provider is connected.`
+                        ? `Your order will be verified by ${BRAND.name}'s server, stock will be reserved securely, and payment will be collected on delivery. Online payment integration is prepared, but customer payment collection remains disabled until the owner approves activation.`
                         : `${BRAND.name} does not currently offer cash on delivery to this destination. This page never collects card numbers, expiry dates or security codes.`}
                     </p>
                     <div className="mt-6 grid gap-2 sm:grid-cols-3">

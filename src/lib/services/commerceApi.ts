@@ -191,3 +191,36 @@ export interface IndiaCodCourierRates {
 export async function requestIndiaCodCourierRates(items: Array<{ productId: string; quantity: number }>, deliveryPostcode: string): Promise<IndiaCodCourierRates> {
   return authenticatedRequest("/api/shipping/india/cod-rates", { items, deliveryPostcode }) as Promise<IndiaCodCourierRates>;
 }
+
+export interface RazorpayCheckoutSession {
+  reused: boolean;
+  orderId: string;
+  orderNumber: string;
+  razorpayOrderId: string;
+  amount: number;
+  currency: string;
+  keyId: string;
+  mode: "test" | "live";
+}
+export async function createRazorpayPaymentSession(request: CheckoutRequest, idempotencyKey: string): Promise<RazorpayCheckoutSession> {
+  return authenticatedRequest("/api/payments/session", request, idempotencyKey) as Promise<RazorpayCheckoutSession>;
+}
+export async function verifyRazorpayPayment(input: {
+  orderId: string;
+  razorpay_payment_id: string;
+  razorpay_order_id: string;
+  razorpay_signature: string;
+}): Promise<{ verified: boolean; awaitingCaptureWebhook: boolean; orderId: string }> {
+  const base = requireApiBase();
+  const identity = firebaseAuth?.currentUser;
+  if (!identity) throw new Error("Sign in to verify this payment.");
+  const token = await identity.getIdToken();
+  const response = await fetch(`${base}/api/payments/razorpay/verify`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+    body: JSON.stringify(input),
+  });
+  const result = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(result.error ?? "The payment could not be verified.");
+  return result;
+}
