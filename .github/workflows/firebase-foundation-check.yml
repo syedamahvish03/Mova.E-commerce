@@ -69,6 +69,8 @@ jobs:
         run: npm run test:payment-service
       - name: Test Razorpay payment webhook reconciliation
         run: npm run test:payment-webhook
+      - name: Test customer return-request workflow
+        run: npm run test:returns
       - name: Test secure media upload authentication
         run: npm run test:media-service
       - name: Set up Java for the Firestore emulator

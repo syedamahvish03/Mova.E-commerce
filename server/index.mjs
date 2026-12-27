@@ -19,6 +19,7 @@ import { createIndiaTaxInclusivePreview } from "./indiaTaxService.mjs";
 import { getProviderReadiness } from "./readinessService.mjs";
 import { reconcileRazorpayCapturedEvent } from "./paymentWebhookService.mjs";
 import { verifyRazorpayWebhookSignature } from "./razorpayService.mjs";
+import { createReturnRequest } from "./returnService.mjs";
 
 function initializeFirebaseAdmin() {
   const raw = process.env.FIREBASE_SERVICE_ACCOUNT_JSON;
@@ -246,6 +247,20 @@ app.post("/api/shipping/india/rates", checkoutLimiter, authenticate, requireCust
   } catch (error) {
     if (error instanceof HttpError) return next(error);
     return next(new HttpError(503, "Live India courier rates are unavailable. Verify Shiprocket credentials, pickup postcode and parcel measurements."));
+  }
+});
+
+app.post("/api/returns", checkoutLimiter, authenticate, requireCustomer, async (req, res, next) => {
+  try {
+    const result = await createReturnRequest({
+      db,
+      uid: req.identity.uid,
+      body: req.body,
+      idempotencyKey: req.headers["idempotency-key"],
+    });
+    return res.status(result.reused ? 200 : 201).json(result);
+  } catch (error) {
+    return next(error);
   }
 });
 

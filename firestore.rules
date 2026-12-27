@@ -85,6 +85,16 @@ service cloud.firestore {
         // Order creation and status changes must go through a trusted server.
         allow create, update, delete: if false;
       }
+
+      match /returnRequests/{requestId} {
+        allow read: if isOwner(uid) || isBrandAdmin();
+        // Return requests are created and moderated only by the trusted API.
+        allow create, update, delete: if false;
+      }
+
+      match /returnRequestIdempotency/{key} {
+        allow read, write: if false;
+      }
     }
 
     // Operational records are private to the brand admin.
