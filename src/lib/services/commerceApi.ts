@@ -163,6 +163,60 @@ export async function requestIndiaShippingRates(items: Array<{ productId: string
 
 export type ReturnRequestReason = "wrong_item" | "damaged_or_defective" | "size_or_fit" | "changed_mind";
 
+export interface ReturnRequestRecord {
+  id: string;
+  orderId: string;
+  orderNumber: string;
+  reason: ReturnRequestReason;
+  note?: string;
+  items: Array<{ productId: string; name: string; size: string; quantity: number; unitPrice: number }>;
+  currency: string;
+  status: "requested" | "approved" | "rejected" | "received";
+  createdAt: string;
+  updatedAt: string;
+  reviewHistory?: Array<{ from: string; to: string; at: string }>;
+}
+
+async function authenticatedRead(path: string) {
+  const base = requireApiBase();
+  const identity = firebaseAuth?.currentUser;
+  if (!identity) throw new Error("Sign in to view your return requests.");
+  const token = await identity.getIdToken();
+  const response = await fetch(`${base}${path}`, { headers: { Authorization: `Bearer ${token}`, Accept: "application/json" } });
+  const result = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(result.error ?? "The request could not be loaded.");
+  return result;
+}
+
+async function authenticatedPatch(path: string, body: unknown) {
+  const base = requireApiBase();
+  const identity = firebaseAuth?.currentUser;
+  if (!identity) throw new Error("Sign in with an authorised account.");
+  const token = await identity.getIdToken();
+  const response = await fetch(`${base}${path}`, {
+    method: "PATCH",
+    headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  const result = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(result.error ?? "The update could not be completed.");
+  return result;
+}
+
+export async function fetchCustomerReturnRequests(): Promise<ReturnRequestRecord[]> {
+  const result = await authenticatedRead("/api/returns");
+  return Array.isArray(result.requests) ? result.requests as ReturnRequestRecord[] : [];
+}
+
+export async function fetchAdminReturnRequests(): Promise<ReturnRequestRecord[]> {
+  const result = await authenticatedRead("/api/admin/returns");
+  return Array.isArray(result.requests) ? result.requests as ReturnRequestRecord[] : [];
+}
+
+export async function updateAdminReturnStatus(requestId: string, status: "approved" | "rejected" | "received"): Promise<ReturnRequestRecord> {
+  return authenticatedPatch(`/api/admin/returns/${encodeURIComponent(requestId)}/status`, { status }) as Promise<ReturnRequestRecord>;
+}
+
 export async function submitCustomerReturnRequest(input: {
   orderId: string;
   reason: ReturnRequestReason;
