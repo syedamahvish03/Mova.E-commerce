@@ -16,6 +16,7 @@ import {
 import { createImageKitUploadAuth } from "./mediaService.mjs";
 import { getShiprocketCourierRates } from "./shiprocketService.mjs";
 import { createIndiaTaxInclusivePreview } from "./indiaTaxService.mjs";
+import { getProviderReadiness } from "./readinessService.mjs";
 
 function initializeFirebaseAdmin() {
   const raw = process.env.FIREBASE_SERVICE_ACCOUNT_JSON;
@@ -147,6 +148,7 @@ app.get("/health", async (_req, res) => {
       countryShippingRates: commerceConfig?.countryShippingRates ?? {},
       deliveryEstimates: commerceConfig?.deliveryEstimates ?? null,
       countryDeliveryEstimates: commerceConfig?.countryDeliveryEstimates ?? {},
+      providerReadiness: getProviderReadiness(process.env, commerceConfig),
     });
   } catch {
     return res.status(503).json({
@@ -158,6 +160,7 @@ app.get("/health", async (_req, res) => {
       onlinePayments: false,
       liveOrdersEnabled: false,
       cashOnDeliveryConfigured: false,
+      providerReadiness: getProviderReadiness(process.env, null),
     });
   }
 });

@@ -23,7 +23,8 @@
     "test:india-tax": "node --test scripts/test-india-tax-service.mjs",
     "test:catalog": "node --test scripts/test-catalog-service.mjs",
     "audit:firestore": "tsx scripts/audit-firestore.ts",
-    "test:firestore-audit": "node --import tsx --test scripts/test-firestore-audit.mjs"
+    "test:firestore-audit": "node --import tsx --test scripts/test-firestore-audit.mjs",
+    "test:provider-readiness": "node --test scripts/test-provider-readiness.mjs"
   },
   "dependencies": {
     "clsx": "2.1.1",
