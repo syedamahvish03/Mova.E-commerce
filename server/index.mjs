@@ -321,6 +321,13 @@ app.post("/api/shipping/india/cod-rates", checkoutLimiter, authenticate, require
   }
 });
 
+app.get("/api/returns", authenticate, requireCustomer, async (req, res, next) => {
+  try {
+    const snapshot = await db.collection(`users/${req.identity.uid}/returnRequests`).orderBy("createdAt", "desc").limit(100).get();
+    return res.json({ requests: snapshot.docs.map((document) => ({ id: document.id, ...document.data() })) });
+  } catch (error) { return next(error); }
+});
+
 app.post("/api/returns", checkoutLimiter, authenticate, requireCustomer, async (req, res, next) => {
   try {
     const result = await createReturnRequest({
