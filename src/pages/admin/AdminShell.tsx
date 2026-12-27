@@ -29,6 +29,7 @@ const NAV = [
   { to: "/admin", label: "Dashboard", icon: IconSpark, end: true },
   { to: "/admin/products", label: "Products", icon: IconGrid, end: false },
   { to: "/admin/orders", label: "Orders", icon: IconPackage, end: false },
+  { to: "/admin/returns", label: "Returns", icon: IconPackage, end: false },
   { to: "/admin/categories", label: "Categories", icon: IconTag, end: false },
   { to: "/admin/collections", label: "Collections", icon: IconLayers, end: false },
   { to: "/admin/settings", label: "Settings", icon: IconGear, end: false },
