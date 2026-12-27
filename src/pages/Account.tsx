@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import { AnimatePresence, motion } from "framer-motion";
 import type { Order, Product } from "@/lib/types";
 import { apiForYou } from "@/lib/services/api";
+import { submitCustomerReturnRequest, type ReturnRequestReason } from "@/lib/services/commerceApi";
 import { useShop } from "@/store/ShopContext";
 import { BRAND } from "@/lib/brand";
 import { useAuth } from "@/store/AuthContext";
@@ -354,12 +355,137 @@ function Orders() {
                       Ask the atelier
                     </button>
                   </div>
+                  {o.status === "delivered" && <ReturnRequestForm order={o} /> }
                 </div>
               </motion.div>
             )}
           </AnimatePresence>
         </div>
       ))}
+    </div>
+  );
+}
+
+
+function ReturnRequestForm({ order }: { order: Order }) {
+  const [open, setOpen] = useState(false);
+  const [reason, setReason] = useState<ReturnRequestReason>("size_or_fit");
+  const [itemIndex, setItemIndex] = useState("0");
+  const [quantity, setQuantity] = useState("1");
+  const [note, setNote] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+  const [message, setMessage] = useState("");
+  const [error, setError] = useState("");
+  const selected = order.items[Number(itemIndex)];
+
+  const submit = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!selected || submitting) return;
+    setSubmitting(true);
+    setError("");
+    setMessage("");
+    try {
+      const result = await submitCustomerReturnRequest({
+        orderId: order.id,
+        reason,
+        note,
+        items: [{ productId: selected.productId, size: selected.size, quantity: Number(quantity) }],
+      });
+      setMessage(`Return request ${result.id} received. It is awaiting review; no return label or refund has been issued.`);
+      setOpen(false);
+    } catch (requestError) {
+      setError(requestError instanceof Error ? requestError.message : "Your return request could not be submitted. Please try again.");
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  return (
+    <div className="mt-6 border-t border-line pt-5">
+      {message ? (
+        <p role="status" className="text-[12px] leading-relaxed text-espresso/65">{message}</p>
+      ) : (
+        <button
+          type="button"
+          onClick={() => setOpen((value) => !value)}
+          className="text-[10.5px] uppercase tracking-[0.2em] text-bronze underline decoration-linedark underline-offset-4 hover:text-espresso"
+          aria-expanded={open}
+        >
+          {open ? "Close return request" : "Request a return"}
+        </button>
+      )}
+      {error && <p role="alert" className="mt-3 text-[12px] text-[#8a4030]">{error}</p>}
+      {open && (
+        <form onSubmit={submit} className="mt-5 max-w-xl space-y-4 border border-line bg-parchment p-5">
+          <p className="label-caps text-espresso/50">Return request · {order.number}</p>
+          <div>
+            <label className="label-caps text-espresso/50" htmlFor={`return-item-${order.id}`}>Item</label>
+            <select
+              id={`return-item-${order.id}`}
+              value={itemIndex}
+              onChange={(event) => { setItemIndex(event.target.value); setQuantity("1"); }}
+              className="mt-2 w-full border border-linedark bg-ivory px-3 py-3 text-[13px] text-espresso"
+            >
+              {order.items.map((item, index) => (
+                <option key={`${item.productId}-${item.size}-${index}`} value={String(index)}>
+                  {item.name} · Size {item.size} · ×{item.qty}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div>
+              <label className="label-caps text-espresso/50" htmlFor={`return-reason-${order.id}`}>Reason</label>
+              <select
+                id={`return-reason-${order.id}`}
+                value={reason}
+                onChange={(event) => setReason(event.target.value as ReturnRequestReason)}
+                className="mt-2 w-full border border-linedark bg-ivory px-3 py-3 text-[13px] text-espresso"
+              >
+                <option value="size_or_fit">Size or fit</option>
+                <option value="wrong_item">Wrong item received</option>
+                <option value="damaged_or_defective">Damaged or defective</option>
+                <option value="changed_mind">Changed my mind</option>
+              </select>
+            </div>
+            <div>
+              <label className="label-caps text-espresso/50" htmlFor={`return-quantity-${order.id}`}>Quantity</label>
+              <select
+                id={`return-quantity-${order.id}`}
+                value={quantity}
+                onChange={(event) => setQuantity(event.target.value)}
+                className="mt-2 w-full border border-linedark bg-ivory px-3 py-3 text-[13px] text-espresso"
+              >
+                {Array.from({ length: Math.max(1, selected?.qty ?? 1) }, (_, index) => index + 1).map((value) => (
+                  <option key={value} value={String(value)}>{value}</option>
+                ))}
+              </select>
+            </div>
+          </div>
+          <div>
+            <label className="label-caps text-espresso/50" htmlFor={`return-note-${order.id}`}>Additional details (optional)</label>
+            <textarea
+              id={`return-note-${order.id}`}
+              value={note}
+              onChange={(event) => setNote(event.target.value)}
+              maxLength={1000}
+              rows={3}
+              className="mt-2 w-full resize-y border border-linedark bg-ivory px-3 py-3 text-[13px] text-espresso"
+              placeholder="Tell us a little more about the issue."
+            />
+          </div>
+          <p className="text-[11px] leading-relaxed text-espresso/55">
+            Submitting a request does not approve the return or automatically issue a label or refund. The atelier will review it under the final published returns policy.
+          </p>
+          <button
+            type="submit"
+            disabled={submitting || !selected}
+            className="bg-espresso px-6 py-3 text-[10.5px] uppercase tracking-[0.2em] text-ivory disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            {submitting ? "Submitting…" : "Submit return request"}
+          </button>
+        </form>
+      )}
     </div>
   );
 }

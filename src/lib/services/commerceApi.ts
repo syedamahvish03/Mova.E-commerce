@@ -150,3 +150,19 @@ export interface IndiaShippingRates {
 export async function requestIndiaShippingRates(items: Array<{ productId: string; quantity: number }>, deliveryPostcode: string): Promise<IndiaShippingRates> {
   return authenticatedRequest("/api/shipping/india/rates", { items, deliveryPostcode }) as Promise<IndiaShippingRates>;
 }
+
+
+export type ReturnRequestReason = "wrong_item" | "damaged_or_defective" | "size_or_fit" | "changed_mind";
+
+export async function submitCustomerReturnRequest(input: {
+  orderId: string;
+  reason: ReturnRequestReason;
+  note?: string;
+  items: Array<{ productId: string; size: string; quantity: number }>;
+}): Promise<{ id: string; status: "requested"; reused?: boolean }> {
+  return authenticatedRequest("/api/returns", input, crypto.randomUUID()) as Promise<{
+    id: string;
+    status: "requested";
+    reused?: boolean;
+  }>;
+}
