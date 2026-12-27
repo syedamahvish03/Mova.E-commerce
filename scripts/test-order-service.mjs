@@ -373,6 +373,35 @@ test("order status transitions reject backwards moves and unknown statuses", asy
   );
 });
 
+test("unpaid hosted-checkout orders cannot enter fulfilment; verified payments can", async () => {
+  const db = new FakeFirestore({ "products/p01": product });
+  const order = await createCashOnDeliveryOrder({
+    db,
+    uid: "customer-online-gate",
+    email: "online-gate@example.test",
+    body: makeRequest(1),
+    idempotencyKey: "checkout-online-gate-001",
+  });
+  const hosted = {
+    ...order,
+    paymentMethod: "hosted_checkout",
+    paymentStatus: "pending",
+  };
+  db.store.set(`orders/${order.id}`, hosted);
+  db.store.set(`users/customer-online-gate/orders/${order.id}`, hosted);
+
+  await assert.rejects(
+    updateOrderStatus({ db, orderId: order.id, status: "processing" }),
+    (error) => error instanceof HttpError && error.status === 409 && /payment must be verified/.test(error.message),
+  );
+
+  const paid = { ...hosted, paymentStatus: "paid" };
+  db.store.set(`orders/${order.id}`, paid);
+  db.store.set(`users/customer-online-gate/orders/${order.id}`, paid);
+  const processing = await updateOrderStatus({ db, orderId: order.id, status: "processing" });
+  assert.equal(processing.status, "processing");
+});
+
 test("checkout rejects missing, malformed and oversized request values", async () => {
   const db = new FakeFirestore({ "products/p01": product });
   const missingItems = makeRequest(1);

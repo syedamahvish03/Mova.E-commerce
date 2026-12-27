@@ -551,6 +551,17 @@ export async function updateOrderStatus({ db, orderId, status, actorUid = "syste
     }
     if (currentStatus === status) return { ...order, id: orderId };
 
+    // Never let an unpaid online order enter fulfilment. COD is the only
+    // supported exception because its payment is collected by the carrier.
+    const fulfilmentStatuses = new Set(["processing", "in-preparation", "shipped", "out-for-delivery", "delivered"]);
+    if (
+      fulfilmentStatuses.has(status) &&
+      order.paymentMethod !== "cash_on_delivery" &&
+      order.paymentStatus !== "paid"
+    ) {
+      throw new HttpError(409, "Online payment must be verified before an order can enter fulfilment.");
+    }
+
     const stockUpdates = new Map();
     if (status === "cancelled") {
       const items = Array.isArray(order.items) ? order.items : [];
