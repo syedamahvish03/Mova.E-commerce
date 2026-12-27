@@ -67,7 +67,7 @@ export function AdminReturns() {
             <div className="flex flex-wrap items-start justify-between gap-4">
               <div>
                 <p className="label-caps text-espresso/45">Order {request.orderNumber}</p>
-                <p className="mt-2 text-[13px] text-espresso">{request.reason.replaceAll("_", " ")} · {new Date(request.createdAt).toLocaleString()}</p>
+                <p className="mt-2 text-[13px] text-espresso">{request.reason.replace(/_/g, " ")} · {new Date(request.createdAt).toLocaleString()}</p>
                 <p className="mt-1 text-[10px] text-espresso/40">Request {request.id}</p>
               </div>
               <span className="border border-linedark px-3 py-1.5 text-[10px] uppercase tracking-[0.15em] text-espresso/70">{LABELS[request.status] ?? request.status}</span>
