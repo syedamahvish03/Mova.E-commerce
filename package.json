@@ -26,7 +26,7 @@
     "test:firestore-audit": "node --import tsx --test scripts/test-firestore-audit.mjs",
     "test:provider-readiness": "node --test scripts/test-provider-readiness.mjs",
     "test:payment-webhook": "node --test scripts/test-payment-webhook.mjs",
-    "test:returns": "node --test scripts/test-return-service.mjs",\n    "test:shipping-service": "node --test scripts/test-shiprocket-service.mjs"
+    "test:returns": "node --test scripts/test-return-service.mjs"
   },
   "dependencies": {
     "clsx": "2.1.1",
