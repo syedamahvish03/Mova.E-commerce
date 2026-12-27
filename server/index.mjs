@@ -18,6 +18,7 @@ import { getShiprocketCourierRates, getShiprocketInternationalCourierRates } fro
 import { createIndiaTaxInclusivePreview } from "./indiaTaxService.mjs";
 import { getProviderReadiness } from "./readinessService.mjs";
 import { reconcileRazorpayCapturedEvent } from "./paymentWebhookService.mjs";
+import { createRazorpayCheckoutSession, verifyRazorpayCheckoutPayment } from "./paymentCheckoutService.mjs";
 import { verifyRazorpayWebhookSignature } from "./razorpayService.mjs";
 import { createReturnRequest, reviewReturnRequest } from "./returnService.mjs";
 
@@ -447,10 +448,26 @@ app.get("/api/admin/media/auth", mediaAuthLimiter, authenticate, requireBrandAdm
   }
 });
 
-app.post("/api/payments/session", authenticate, requireCustomer, (_req, res) => {
-  return res.status(503).json({
-    error: "Online payment is not enabled yet. No payment or order has been created.",
-  });
+app.post("/api/payments/session", checkoutLimiter, authenticate, requireCustomer, async (req, res, next) => {
+  try {
+    const result = await createRazorpayCheckoutSession({
+      db, uid: req.identity.uid, email: req.identity.email ?? "",
+      body: req.body, idempotencyKey: req.headers["idempotency-key"],
+    });
+    return res.status(result.reused ? 200 : 201).json(result);
+  } catch (error) { return next(error); }
+});
+
+app.post("/api/payments/razorpay/verify", checkoutLimiter, authenticate, requireCustomer, async (req, res, next) => {
+  try {
+    const result = await verifyRazorpayCheckoutPayment({
+      db, uid: req.identity.uid, orderId: String(req.body?.orderId ?? ""),
+      paymentId: String(req.body?.razorpay_payment_id ?? ""),
+      razorpayOrderId: String(req.body?.razorpay_order_id ?? ""),
+      signature: String(req.body?.razorpay_signature ?? ""),
+    });
+    return res.json(result);
+  } catch (error) { return next(error); }
 });
 
 app.use((_req, res) => res.status(404).json({ error: "API route not found." }));

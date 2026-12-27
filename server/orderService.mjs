@@ -324,7 +324,7 @@ export function validateCheckoutInput(body) {
   return { items, shippingAddress, shippingMethod, promoCode };
 }
 
-function computeQuote(input, products, config) {
+export function computeQuote(input, products, config) {
   if (!config.allowedCountries.includes(input.shippingAddress.country) || !config.activeCountries.includes(input.shippingAddress.country)) {
     throw new HttpError(400, "Checkout is not yet available for this destination. Please contact MOVA for availability.");
   }

@@ -13,7 +13,7 @@
     "test:firestore-rules": "firebase emulators:exec --only firestore --project demo-mova-rules \"node scripts/test-firestore-rules.mjs\"",
     "start:api": "node server/index.mjs",
     "dev:api": "node --watch server/index.mjs",
-    "check:server": "node --check server/index.mjs && node --check server/orderService.mjs && node --check server/shiprocketService.mjs && node --check server/razorpayService.mjs && node --check server/paymentWebhookService.mjs && node --check server/returnService.mjs && node --check server/indiaTaxService.mjs",
+    "check:server": "node --check server/paymentCheckoutService.mjs && node --check server/index.mjs && node --check server/orderService.mjs && node --check server/shiprocketService.mjs && node --check server/razorpayService.mjs && node --check server/paymentWebhookService.mjs && node --check server/returnService.mjs && node --check server/indiaTaxService.mjs",
     "test:commerce-api": "node --test scripts/test-order-service.mjs",
     "check:types": "tsc --noEmit -p tsconfig.json",
     "test:seed-loader": "node --test scripts/test-seed-loader.mjs",
@@ -26,7 +26,8 @@
     "test:firestore-audit": "node --import tsx --test scripts/test-firestore-audit.mjs",
     "test:provider-readiness": "node --test scripts/test-provider-readiness.mjs",
     "test:payment-webhook": "node --test scripts/test-payment-webhook.mjs",
-    "test:returns": "node --test scripts/test-return-service.mjs"
+    "test:returns": "node --test scripts/test-return-service.mjs",
+    "test:payment-checkout": "node --test scripts/test-payment-checkout.mjs"
   },
   "dependencies": {
     "clsx": "2.1.1",
