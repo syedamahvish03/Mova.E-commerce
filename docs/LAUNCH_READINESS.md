@@ -34,8 +34,8 @@ This document records the owner's current choices and the implementation default
 - COD is scoped to IN but the master COD switch remains false.
 - Live orders remain false.
 - Shipping prices, tax rates and delivery promises remain blank by design.
-- Online payment endpoint remains disabled; Razorpay adapter and signed webhook reconciliation are prepared, but no customer payment session or live payment is enabled.
-- Secure customer return-request API is implemented for delivered orders; requests are stored as pending staff review and do not trigger labels or refunds.
+- Razorpay checkout-session backend is implemented with transactional stock reservation, provider-order mapping, failure compensation, callback signature verification and captured-webhook reconciliation. The route is gated by `RAZORPAY_CHECKOUT_ENABLED=false`; test mode requires test keys and live mode requires explicit approval. No customer-facing card form or payment collection is activated.
+- Customer return-request UI and secure API are implemented for delivered orders. A brand-admin API can list requests and move them through requested → approved/rejected → received, with audit history. No return label or refund is issued automatically.
 - No paid account, courier account, tax registration or payment provider has been created by this code change.
 
 ## Why the international countries are not activated yet
@@ -49,10 +49,10 @@ The project can be developed and tested with free-tier accounts and test-mode in
 ## Next implementation sequence
 
 1. Product records support per-SKU HSN, confirmed GST rate, India tax-inclusive retail price in INR, and measured packed parcel weight/dimensions. The admin save path validates complete tax and parcel groups. An authenticated, read-only India GST-inclusive pricing preview is implemented and tested; it extracts tax already included in each SKU price and keeps shipping separate. Tax classification, freight GST, invoice generation and full live checkout remain subject to accountant review.
-2. Domestic Shiprocket authentication and India courier serviceability/rate-quote adapter are implemented and covered by CI tests. The authenticated API endpoint quotes up to 10 separately packed shoe boxes using measured product parcel data and a verified pickup postcode. It is not yet wired into the checkout total, does not create shipments/labels or track parcels, and does not implement international Shiprocket X rate quotes.
-3. Server-side Razorpay adapter primitives and captured-payment webhook reconciliation are implemented and covered by CI tests: provider order creation, checkout-signature verification, raw-body webhook-signature verification, webhook event deduplication and refund requests. The payment session endpoint remains disabled until the EUR catalogue/order currency versus INR domestic settlement decision is resolved, Firestore pending-order reservation is implemented, and the customer checkout callback is tested in provider test mode.
-4. Add Shiprocket shipment creation, labels, AWB, tracking and India-only COD reconciliation. These provider actions must remain test-only or uncalled until the owner approves any charge.
-5. A customer-facing Delivery & Returns summary page and secure delivered-order return-request API are implemented. Remaining: customer return-request UI, staff review/decision workflow, label/refund integration, and final legal returns wording, shipping/terms, cancellation, privacy, refund timing and country-specific consumer-rights review.
+2. Domestic Shiprocket authentication and India prepaid/COD courier serviceability quote adapters are implemented. Checkout can display India prepaid rates and COD courier serviceability. Quotes do not create shipments, labels, AWBs or tracking records. International Shiprocket serviceability adapter is implemented but disabled because the published endpoint requires an Advanced or Pro plan.
+3. Razorpay test/live session backend, stock reservation, provider-order mapping, failure stock release, callback signature verification and captured-payment webhook reconciliation are implemented and covered by CI tests. The session endpoint remains disabled by default. EUR presentment requires merchant international-payments approval; Indian merchant settlement is INR. Customer-facing hosted checkout UI, abandoned-session expiry automation and real test-account validation remain.
+4. Add Shiprocket shipment creation, labels, AWB, tracking and India-only COD remittance reconciliation. Carrier international serviceability is gated by a paid plan; do not activate under the zero-spend policy.
+5. Customer return-request UI, secure delivered-order request API and staff review endpoints are implemented. Remaining: admin dashboard integration, carrier return labels, verified refund integration, final policy wording, and country-specific consumer-rights review.
 6. Activate India first after verified GST/courier/payment details; add each export destination only after compliance checks.
 
 
@@ -61,3 +61,11 @@ The project can be developed and tested with free-tier accounts and test-mode in
 The seven selected destinations are candidate markets, not enabled checkout destinations. `ACTIVE_SHIPPING_COUNTRIES` is intentionally blank in the example environment. The API now rejects checkout quotes and COD orders for candidate countries unless they are explicitly activated, have verified country-specific standard/express shipping, tax and delivery settings, and appear in `COUNTRY_COMPLIANCE_APPROVED` following qualified review. The health endpoint reports candidate and active countries separately. Do not activate any country merely because its currency code is mapped. Payment collection and shipment fulfilment are not yet end-to-end, so live orders and COD must remain disabled.
 
 - Checkout now requests and displays live Shiprocket standard/express rates for Indian postcodes alongside the India GST-inclusive product preview. This is not a payable INR checkout: freight remains separate from the EUR order engine, freight tax/invoice treatment requires accountant review, and shipment creation/tracking is not implemented.
+
+## Latest zero-spend implementation batch
+
+- India GST preview now requires a delivery state and a separately verified seller GST registration state. It shows an indicative CGST/SGST or IGST split. `GST_REGISTRATION_STATE_CODE` is intentionally blank in `.env.example`; do not infer it from the dispatch origin.
+- Razorpay session creation and signature verification are prepared but the route remains disabled by default. Captured webhook remains the authoritative payment-paid transition.
+- India COD courier serviceability uses Shiprocket `cod=1`; it is only a quote, not a shipment booking or COD activation.
+- International Shiprocket quote support is coded but remains disabled unless an eligible Advanced/Pro plan is approved. No plan was purchased.
+- Return requests now support customer submission and staff review state transitions. Automated refund and return-label actions remain disabled.
