@@ -15,14 +15,17 @@ function calculateInclusiveTax(grossPaise, gstRateBps) {
   return Math.round(grossPaise * gstRateBps / (10000 + gstRateBps));
 }
 
-export function createIndiaTaxInclusivePreview(items, products, supplyStateCode) {
+export function createIndiaTaxInclusivePreview(items, products, supplyStateCode, supplierStateCode = process.env.GST_REGISTRATION_STATE_CODE) {
   if (!Array.isArray(items) || items.length < 1 || items.length > 30 || !(products instanceof Map)) {
     throw new HttpError(400, "India pricing preview requires valid cart items and product records.");
   }
 
   const stateCode = String(supplyStateCode ?? "").trim();
   const validStateCodes = new Set(["01","02","03","04","05","06","07","08","09","10","11","12","13","14","15","16","17","18","19","20","21","22","23","24","25","26","27","28","29","30","31","32","33","34","35","36","37","38","97"]);
+  const sellerStateCode = String(supplierStateCode ?? "").trim();
   if (!validStateCodes.has(stateCode)) throw new HttpError(400, "Select a valid Indian state or union territory before reviewing GST.");
+  if (!validStateCodes.has(sellerStateCode)) throw new HttpError(409, "India GST preview requires the verified seller GST registration state code.");
+  const intraState = stateCode === sellerStateCode;
   const lines = items.map((item) => {
     const product = products.get(item.productId);
     if (!product || product.status !== "published") {
@@ -43,9 +46,9 @@ export function createIndiaTaxInclusivePreview(items, products, supplyStateCode)
     }
     const lineGrossPaise = unitGrossPaise * quantity;
     const taxIncludedPaise = calculateInclusiveTax(lineGrossPaise, gstRateBps);
-    const cgstPaise = stateCode === "36" ? Math.round(taxIncludedPaise / 2) : 0;
-    const sgstPaise = stateCode === "36" ? taxIncludedPaise - cgstPaise : 0;
-    const igstPaise = stateCode === "36" ? 0 : taxIncludedPaise;
+    const cgstPaise = intraState ? Math.round(taxIncludedPaise / 2) : 0;
+    const sgstPaise = intraState ? taxIncludedPaise - cgstPaise : 0;
+    const igstPaise = intraState ? 0 : taxIncludedPaise;
     return {
       productId: item.productId,
       name: String(product.name ?? "MOVA footwear"),
@@ -67,7 +70,7 @@ export function createIndiaTaxInclusivePreview(items, products, supplyStateCode)
   return {
     country: "IN",
     stateCode,
-    supplyType: stateCode === "36" ? "intra_state" : "inter_state",
+    supplyType: intraState ? "intra_state" : "inter_state",
     currency: "INR",
     pricingMode: "tax_inclusive",
     items: lines,

@@ -288,6 +288,7 @@ export function validateCheckoutInput(body) {
     city: String(address?.city ?? "").trim(),
     postal: String(address?.postal ?? address?.postalCode ?? "").trim(),
     country: String(address?.country ?? "").trim().toUpperCase(),
+    stateCode: String(address?.stateCode ?? "").trim(),
     phone: String(address?.phone ?? "").trim(),
   };
   if (Object.values(shippingAddress).some((value) => !value)) {
@@ -310,6 +311,7 @@ export function validateCheckoutInput(body) {
   if (!/^[A-Z]{2}$/.test(shippingAddress.country)) {
     throw new HttpError(400, "Enter the two-letter country code for delivery.");
   }
+  if (shippingAddress.country === "IN" && shippingAddress.stateCode && !/^(?:0[1-9]|[1-3][0-8]|97)$/.test(shippingAddress.stateCode)) throw new HttpError(400, "Enter a valid Indian state or union-territory code.");
   if (!/^[+0-9(). -]{7,32}$/.test(shippingAddress.phone)) {
     throw new HttpError(400, "Enter a valid delivery phone number.");
   }

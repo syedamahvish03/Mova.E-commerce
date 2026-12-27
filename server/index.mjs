@@ -203,7 +203,7 @@ app.post("/api/checkout/india-pricing-preview", checkoutLimiter, authenticate, r
     const snapshots = await Promise.all(ids.map((id) => db.collection("products").doc(id).get()));
     const products = new Map();
     snapshots.forEach((snapshot, index) => { if (snapshot.exists) products.set(ids[index], snapshot.data()); });
-    return res.json(createIndiaTaxInclusivePreview(quantities, products, req.body?.stateCode));
+    return res.json(createIndiaTaxInclusivePreview(quantities, products, req.body?.stateCode, process.env.GST_REGISTRATION_STATE_CODE));
   } catch (error) {
     return next(error);
   }

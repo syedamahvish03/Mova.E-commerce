@@ -128,5 +128,5 @@ Do not set `LIVE_ORDERS_ENABLED=true` until all of the following are complete:
 ## India GST preview state treatment
 
 - India checkout collects a state/union-territory code and passes it to the GST-inclusive product-price preview.
-- The preview splits configured GST into CGST + SGST for Telangana (origin state code 36) and IGST for other selected state codes. It still requires each SKU's HSN, GST rate and INR retail price to be verified by the business's tax adviser.
+- The preview splits configured GST into CGST + SGST only when the destination state matches the seller's verified GST registration state; otherwise it displays IGST. The seller registration state must be configured separately and is not inferred from dispatch origin. It still requires each SKU's HSN, GST rate and INR retail price to be verified by the business's tax adviser.
 - This is a pricing preview only, not a tax invoice or confirmation of legal place-of-supply treatment. Shipping/freight tax, export GST/LUT and invoicing remain launch blockers.

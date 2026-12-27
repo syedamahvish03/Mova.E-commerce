@@ -17,6 +17,7 @@ export function getProviderReadiness(env = process.env, commerceConfig = null) {
     codFulfilmentEnabled: false,
     note: "Credentials and pickup details must be tested against the carrier account before fulfilment is enabled.",
   };
+  const indiaTax = { sellerGstRegistrationStateConfigured: /^\d{2}$/.test(String(env.GST_REGISTRATION_STATE_CODE ?? "")) };
   const markets = (commerceConfig?.allowedCountries ?? []).map((country) => ({
     country,
     active: commerceConfig.activeCountries.includes(country),
@@ -28,6 +29,7 @@ export function getProviderReadiness(env = process.env, commerceConfig = null) {
   return {
     razorpay,
     shiprocket,
+    indiaTax,
     markets,
     liveOrdersEnabled: commerceConfig?.liveOrdersEnabled === true,
     codEnabled: commerceConfig?.codEnabled === true,
