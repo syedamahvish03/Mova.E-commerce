@@ -43,6 +43,7 @@ import { ProductList } from "@/pages/admin/ProductList";
 import { ProductForm } from "@/pages/admin/ProductForm";
 import { ProductPreview } from "@/pages/admin/ProductPreview";
 import { AdminOrders } from "@/pages/admin/AdminOrders";
+import { AdminReturns } from "@/pages/admin/AdminReturns";
 import { CategoriesPage } from "@/pages/admin/CategoriesPage";
 import { CollectionsPage } from "@/pages/admin/CollectionsPage";
 import { SettingsPage } from "@/pages/admin/SettingsPage";
@@ -159,6 +160,7 @@ function AdminRoutes() {
         <Route path="products/:id/preview" element={<ProductPreview />} />
         <Route path="orders" element={<AdminOrders />} />
         <Route path="orders/:id" element={<AdminOrders />} />
+        <Route path="returns" element={<AdminReturns />} />
         <Route path="categories" element={<CategoriesPage />} />
         <Route path="collections" element={<CollectionsPage />} />
         <Route path="settings" element={<SettingsPage />} />
