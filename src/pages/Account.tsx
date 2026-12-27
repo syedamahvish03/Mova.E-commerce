@@ -3,7 +3,7 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import { AnimatePresence, motion } from "framer-motion";
 import type { Order, Product } from "@/lib/types";
 import { apiForYou } from "@/lib/services/api";
-import { submitCustomerReturnRequest, type ReturnRequestReason } from "@/lib/services/commerceApi";
+import { fetchCustomerReturnRequests, submitCustomerReturnRequest, type ReturnRequestRecord, type ReturnRequestReason } from "@/lib/services/commerceApi";
 import { useShop } from "@/store/ShopContext";
 import { BRAND } from "@/lib/brand";
 import { useAuth } from "@/store/AuthContext";
@@ -18,6 +18,7 @@ import { cn } from "@/utils/cn";
 const SECTIONS = [
   { id: "overview", label: "Overview" },
   { id: "orders", label: "Orders" },
+  { id: "returns", label: "Returns" },
   { id: "profile", label: "Profile" },
   { id: "sizes", label: "Saved sizes" },
   { id: "addresses", label: "Addresses" },
@@ -116,6 +117,7 @@ export function Account() {
             >
               {active === "overview" && <Overview />}
               {active === "orders" && <Orders />}
+              {active === "returns" && <ReturnsHistory />}
               {active === "profile" && <ProfileSection />}
               {active === "sizes" && <SizesSection />}
               {active === "addresses" && <AddressesSection />}
@@ -366,6 +368,55 @@ function Orders() {
   );
 }
 
+
+function ReturnsHistory() {
+  const [requests, setRequests] = useState<ReturnRequestRecord[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+
+  const load = async () => {
+    setLoading(true);
+    setError("");
+    try { setRequests(await fetchCustomerReturnRequests()); }
+    catch (loadError) { setError(loadError instanceof Error ? loadError.message : "Return history could not be loaded."); }
+    finally { setLoading(false); }
+  };
+
+  useEffect(() => { void load(); }, []);
+
+  return (
+    <section className="space-y-4">
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <p className="label-caps text-espresso/45">Aftercare</p>
+          <h2 className="serif mt-2 text-2xl text-espresso">Your return requests</h2>
+        </div>
+        <button type="button" onClick={() => void load()} disabled={loading} className="border border-linedark px-4 py-2.5 text-[10px] uppercase tracking-[0.16em] text-espresso disabled:opacity-50">
+          {loading ? "Refreshing…" : "Refresh"}
+        </button>
+      </div>
+      {error && <p role="alert" className="border border-line bg-parchment p-4 text-[12px] text-espresso/70">{error}</p>}
+      {loading && <p className="py-8 text-[13px] text-espresso/55">Loading your return history…</p>}
+      {!loading && !error && requests.length === 0 && <p className="border border-line px-6 py-12 text-center text-[13px] text-espresso/55">No return requests yet. Eligible delivered orders can be submitted from your Orders section.</p>}
+      {requests.map((request) => (
+        <article key={request.id} className="border border-line p-5 md:p-6">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <p className="label-caps text-espresso/45">{request.orderNumber} · {new Date(request.createdAt).toLocaleDateString()}</p>
+              <p className="mt-2 text-[13px] text-espresso">{request.reason.replaceAll("_", " ")}</p>
+            </div>
+            <span className="border border-linedark px-3 py-1.5 text-[10px] uppercase tracking-[0.16em] text-espresso/70">{request.status}</span>
+          </div>
+          <ul className="mt-4 space-y-1 text-[12px] text-espresso/60">
+            {request.items.map((item, index) => <li key={item.productId + item.size + index}>{item.name} · Size {item.size} · Qty {item.quantity}</li>)}
+          </ul>
+          {request.note && <p className="mt-3 text-[12px] leading-relaxed text-espresso/55">{request.note}</p>}
+          <p className="mt-4 text-[11px] leading-relaxed text-espresso/45">Status updates appear here after the atelier reviews your request. A return label or refund is not issued automatically.</p>
+        </article>
+      ))}
+    </section>
+  );
+}
 
 function ReturnRequestForm({ order }: { order: Order }) {
   const [open, setOpen] = useState(false);
