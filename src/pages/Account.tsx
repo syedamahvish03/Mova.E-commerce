@@ -403,7 +403,7 @@ function ReturnsHistory() {
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
               <p className="label-caps text-espresso/45">{request.orderNumber} · {new Date(request.createdAt).toLocaleDateString()}</p>
-              <p className="mt-2 text-[13px] text-espresso">{request.reason.replaceAll("_", " ")}</p>
+              <p className="mt-2 text-[13px] text-espresso">{request.reason.replace(/_/g, " ")}</p>
             </div>
             <span className="border border-linedark px-3 py-1.5 text-[10px] uppercase tracking-[0.16em] text-espresso/70">{request.status}</span>
           </div>
