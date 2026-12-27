@@ -57,3 +57,5 @@ The project can be developed and tested with free-tier accounts and test-mode in
 ## Market activation gate (configuration hardening)
 
 The seven selected destinations are candidate markets, not enabled checkout destinations. `ACTIVE_SHIPPING_COUNTRIES` is intentionally blank in the example environment. The API now rejects checkout quotes and COD orders for candidate countries unless they are explicitly activated, have verified country-specific standard/express shipping, tax and delivery settings, and appear in `COUNTRY_COMPLIANCE_APPROVED` following qualified review. The health endpoint reports candidate and active countries separately. Do not activate any country merely because its currency code is mapped. Payment collection and shipment fulfilment are not yet end-to-end, so live orders and COD must remain disabled.
+
+- Checkout now requests and displays live Shiprocket standard/express rates for Indian postcodes alongside the India GST-inclusive product preview. This is not a payable INR checkout: freight remains separate from the EUR order engine, freight tax/invoice treatment requires accountant review, and shipment creation/tracking is not implemented.

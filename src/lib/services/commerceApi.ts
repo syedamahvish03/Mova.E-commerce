@@ -139,3 +139,14 @@ export interface IndiaPricingPreview {
 export async function requestIndiaPricingPreview(items: Array<{ productId: string; quantity: number }>): Promise<IndiaPricingPreview> {
   return authenticatedRequest("/api/checkout/india-pricing-preview", { items }) as Promise<IndiaPricingPreview>;
 }
+
+export interface IndiaShippingRates {
+  currency: "INR";
+  parcelCount: number;
+  standard: number;
+  express: number;
+  parcels: Array<{ productId: string; productName: string; couriers: Array<{ courierId: number; courierName: string; rate: number; estimatedDays: number; etd: string }> }>;
+}
+export async function requestIndiaShippingRates(items: Array<{ productId: string; quantity: number }>, deliveryPostcode: string): Promise<IndiaShippingRates> {
+  return authenticatedRequest("/api/shipping/india/rates", { items, deliveryPostcode }) as Promise<IndiaShippingRates>;
+}

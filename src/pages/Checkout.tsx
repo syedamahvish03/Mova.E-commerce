@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { AnimatePresence, motion } from "framer-motion";
 import { useCatalogStore } from "@/store/catalogStore";
-import { createCashOnDeliveryOrder, fetchCommerceHealth, requestCheckoutQuote, requestIndiaPricingPreview, type CheckoutQuote, type CheckoutRequest, type CommerceHealth, type IndiaPricingPreview } from "@/lib/services/commerceApi";
+import { createCashOnDeliveryOrder, fetchCommerceHealth, requestCheckoutQuote, requestIndiaPricingPreview, requestIndiaShippingRates, type IndiaShippingRates, type CheckoutQuote, type CheckoutRequest, type CommerceHealth, type IndiaPricingPreview } from "@/lib/services/commerceApi";
 import { useShop } from "@/store/ShopContext";
 import { BRAND } from "@/lib/brand";
 import { useAuth } from "@/store/AuthContext";
@@ -74,6 +74,8 @@ export function Checkout() {
   const [quoteError, setQuoteError] = useState("");
   const [indiaPricingPreview, setIndiaPricingPreview] = useState<IndiaPricingPreview | null>(null);
   const [indiaPricingError, setIndiaPricingError] = useState("");
+  const [indiaShippingRates, setIndiaShippingRates] = useState<IndiaShippingRates | null>(null);
+  const [indiaShippingError, setIndiaShippingError] = useState("");
   const [isPlacing, setIsPlacing] = useState(false);
   const [placedOrder, setPlacedOrder] = useState<Order | null>(null);
   const idempotencyRef = useRef<{ fingerprint: string; key: string } | null>(null);
@@ -183,6 +185,22 @@ export function Checkout() {
       .catch((error) => { if (active) setIndiaPricingError(error instanceof Error ? error.message : "India retail pricing is not yet configured for every item."); });
     return () => { active = false; };
   }, [step, form.country, user?.uid, hasUnavailableItems, bag]);
+
+  useEffect(() => {
+    const postcode = form.postal.trim();
+    if (step !== 3 || form.country.trim().toUpperCase() !== "IN" || !user?.uid || hasUnavailableItems || !/^[0-9]{6}$/.test(postcode)) {
+      setIndiaShippingRates(null);
+      setIndiaShippingError("");
+      return;
+    }
+    let active = true;
+    setIndiaShippingRates(null);
+    setIndiaShippingError("");
+    requestIndiaShippingRates(bag.map((item) => ({ productId: item.productId, quantity: item.qty })), postcode)
+      .then((rates) => { if (active) setIndiaShippingRates(rates); })
+      .catch((error) => { if (active) setIndiaShippingError(error instanceof Error ? error.message : "Live India courier rates are unavailable."); });
+    return () => { active = false; };
+  }, [step, form.country, form.postal, user?.uid, hasUnavailableItems, bag]);
 
   /* ————— Validation ————— */
 
@@ -490,7 +508,11 @@ export function Checkout() {
                     {serverQuote && <ReviewRow label="Order total (EUR)" value={formatPrice(serverQuote.total)} />}
                     {indiaPricingPreview && <ReviewRow label="India retail (INR)" value={`${new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR" }).format(indiaPricingPreview.total)} · GST included ${new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR" }).format(indiaPricingPreview.taxIncluded)}`} />}
                     {indiaPricingError && <ReviewRow label="India pricing" value={indiaPricingError} />}
-                    {indiaPricingPreview && <ReviewRow label="India price note" value="Tax-inclusive product preview only; carrier shipping and final invoice treatment are separate." />}
+                    {indiaShippingRates && <ReviewRow label="India standard shipping" value={new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR" }).format(indiaShippingRates.standard)} />}
+                    {indiaShippingRates && <ReviewRow label="India express shipping" value={new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR" }).format(indiaShippingRates.express)} />}
+                    {indiaShippingError && <ReviewRow label="India carrier quote" value={indiaShippingError} />}
+                    {form.country.toUpperCase() === "IN" && !/^[0-9]{6}$/.test(form.postal.trim()) && <ReviewRow label="India carrier quote" value="Enter a valid six-digit postcode to request live courier rates." />}
+                    {indiaPricingPreview && <ReviewRow label="India price note" value="GST-inclusive product preview; shipping is shown separately. Freight tax and final invoice treatment still require accountant verification." />}
                   </div>
                   {quoteError && <p role="alert" className="mt-5 text-[12px] leading-relaxed text-espresso/70">{quoteError}</p>}
                   {!serverQuote && checkoutReady && !quoteError && <p className="mt-5 text-[12px] text-espresso/50">Verifying prices, stock, shipping and tax with the secure server…</p>}
@@ -612,7 +634,7 @@ export function Checkout() {
             {indiaPricingPreview && (
               <div className="mt-4 border-t border-linedark/60 pt-4 text-[12px]">
                 <div className="flex justify-between"><span className="text-espresso/55">India retail preview · GST included</span><span className="text-espresso">{new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR" }).format(indiaPricingPreview.total)}</span></div>
-                <p className="mt-2 text-[11px] leading-relaxed text-espresso/50">Embedded GST: {new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR" }).format(indiaPricingPreview.taxIncluded)}. Shipping is quoted separately; this is not a final checkout total.</p>
+                <p className="mt-2 text-[11px] leading-relaxed text-espresso/50">Embedded GST: {new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR" }).format(indiaPricingPreview.taxIncluded)}. Enter a six-digit delivery postcode to request live carrier rates. Freight tax and final invoice treatment are not included; this is not a final checkout total.</p>
               </div>
             )}
             <p className="mt-3 text-[11px] font-light text-espresso/45">

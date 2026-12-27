@@ -223,7 +223,8 @@ app.post("/api/shipping/india/rates", checkoutLimiter, authenticate, requireCust
     }, 0);
     return res.json({ currency: "INR", parcelCount: parcels.length, standard: cheapest, express: fastest, parcels: parcels.map((parcel) => ({ productId: parcel.productId, productName: parcel.productName, couriers: parcel.couriers })) });
   } catch (error) {
-    return next(error);
+    if (error instanceof HttpError) return next(error);
+    return next(new HttpError(503, "Live India courier rates are unavailable. Verify Shiprocket credentials, pickup postcode and parcel measurements."));
   }
 });
 
