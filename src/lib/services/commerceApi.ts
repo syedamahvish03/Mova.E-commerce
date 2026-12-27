@@ -166,3 +166,19 @@ export async function submitCustomerReturnRequest(input: {
     reused?: boolean;
   }>;
 }
+
+
+export interface IndiaCodCourierRates {
+  country: "IN";
+  currency: "INR";
+  cod: true;
+  parcelCount: number;
+  parcels: Array<{
+    productId: string;
+    productName: string;
+    couriers: Array<{ courierId: number; courierName: string; rate: number; estimatedDays: number; etd: string }>;
+  }>;
+}
+export async function requestIndiaCodCourierRates(items: Array<{ productId: string; quantity: number }>, deliveryPostcode: string): Promise<IndiaCodCourierRates> {
+  return authenticatedRequest("/api/shipping/india/cod-rates", { items, deliveryPostcode }) as Promise<IndiaCodCourierRates>;
+}

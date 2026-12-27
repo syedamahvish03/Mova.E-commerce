@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { AnimatePresence, motion } from "framer-motion";
 import { useCatalogStore } from "@/store/catalogStore";
-import { createCashOnDeliveryOrder, fetchCommerceHealth, requestCheckoutQuote, requestIndiaPricingPreview, requestIndiaShippingRates, type IndiaShippingRates, type CheckoutQuote, type CheckoutRequest, type CommerceHealth, type IndiaPricingPreview } from "@/lib/services/commerceApi";
+import { createCashOnDeliveryOrder, fetchCommerceHealth, requestCheckoutQuote, requestIndiaPricingPreview, requestIndiaShippingRates, requestIndiaCodCourierRates, type IndiaCodCourierRates, type IndiaShippingRates, type CheckoutQuote, type CheckoutRequest, type CommerceHealth, type IndiaPricingPreview } from "@/lib/services/commerceApi";
 import { useShop } from "@/store/ShopContext";
 import { BRAND } from "@/lib/brand";
 import { useAuth } from "@/store/AuthContext";
@@ -76,6 +76,8 @@ export function Checkout() {
   const [indiaPricingError, setIndiaPricingError] = useState("");
   const [indiaShippingRates, setIndiaShippingRates] = useState<IndiaShippingRates | null>(null);
   const [indiaShippingError, setIndiaShippingError] = useState("");
+  const [indiaCodRates, setIndiaCodRates] = useState<IndiaCodCourierRates | null>(null);
+  const [indiaCodRatesError, setIndiaCodRatesError] = useState("");
   const [isPlacing, setIsPlacing] = useState(false);
   const [placedOrder, setPlacedOrder] = useState<Order | null>(null);
   const idempotencyRef = useRef<{ fingerprint: string; key: string } | null>(null);
@@ -201,6 +203,22 @@ export function Checkout() {
       .catch((error) => { if (active) setIndiaShippingError(error instanceof Error ? error.message : "Live India courier rates are unavailable."); });
     return () => { active = false; };
   }, [step, form.country, form.postal, user?.uid, hasUnavailableItems, bag]);
+
+  useEffect(() => {
+    const postcode = form.postal.trim();
+    if (step !== 3 || !cashOnDeliveryAvailable || form.country.trim().toUpperCase() !== "IN" || !user?.uid || hasUnavailableItems || !/^[0-9]{6}$/.test(postcode)) {
+      setIndiaCodRates(null);
+      setIndiaCodRatesError("");
+      return;
+    }
+    let active = true;
+    setIndiaCodRates(null);
+    setIndiaCodRatesError("");
+    requestIndiaCodCourierRates(bag.map((item) => ({ productId: item.productId, quantity: item.qty })), postcode)
+      .then((rates) => { if (active) setIndiaCodRates(rates); })
+      .catch((error) => { if (active) setIndiaCodRatesError(error instanceof Error ? error.message : "COD courier serviceability is unavailable."); });
+    return () => { active = false; };
+  }, [step, cashOnDeliveryAvailable, form.country, form.postal, user?.uid, hasUnavailableItems, bag]);
 
   /* ————— Validation ————— */
 
@@ -498,6 +516,14 @@ export function Checkout() {
                     <ReviewRow label="Delivery" value={`${form.street}, ${form.postal} ${form.city}, ${form.country}`} />
                     <ReviewRow label="Shipping" value={`${ship.label} — ${ship.detail}`} />
                     <ReviewRow label="Payment" value={checkoutReady ? "Cash on delivery" : "Secure checkout unavailable"} />
+                    {form.country.toUpperCase() === "IN" && cashOnDeliveryAvailable && (
+                      <div className="py-4 text-[12px]">
+                        <p className="label-caps text-espresso/50">COD courier check</p>
+                        {indiaCodRates && <p className="mt-2 text-espresso/65">{indiaCodRates.parcelCount} parcel(s) · {indiaCodRates.parcels.map((parcel) => parcel.couriers.length).reduce((sum, count) => sum + count, 0)} serviceable COD courier option(s). A courier will be selected only after the store's fulfilment workflow is activated.</p>}
+                        {!indiaCodRates && !indiaCodRatesError && <p className="mt-2 text-espresso/50">Checking COD courier serviceability…</p>}
+                        {indiaCodRatesError && <p role="status" className="mt-2 text-espresso/55">{indiaCodRatesError}</p>}
+                      </div>
+                    )}
                     {promoOk && <ReviewRow label="Promotion" value={`${promo.toUpperCase()} · −${formatPrice(displayedDiscount)}`} />}
                     {serverQuote && serverQuote.displayCurrency && serverQuote.displayCurrency !== "EUR" && serverQuote.displayConversionAvailable && (
                       <ReviewRow
