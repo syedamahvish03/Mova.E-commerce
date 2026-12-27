@@ -13,12 +13,16 @@ class FakeFirestore {
         const value = this.store.get(ref.path);
         return { exists: value !== undefined, data: () => structuredClone(value) };
       },
-      create: (ref, value) => writes.push({ path: ref.path, value }),
+      create: (ref, value) => writes.push({ kind: "create", path: ref.path, value }),
+      update: (ref, value) => writes.push({ kind: "update", path: ref.path, value }),
     };
     const result = await callback(tx);
     for (const write of writes) {
-      if (this.store.has(write.path)) throw new Error("document already exists");
-      this.store.set(write.path, structuredClone(write.value));
+      if (write.kind === "create" && this.store.has(write.path)) throw new Error("document already exists");
+      if (write.kind === "update" && !this.store.has(write.path)) throw new Error("document missing");
+      this.store.set(write.path, write.kind === "update"
+        ? { ...this.store.get(write.path), ...structuredClone(write.value) }
+        : structuredClone(write.value));
     }
     return result;
   }
@@ -89,5 +93,23 @@ test("invalid reasons and missing idempotency keys are rejected", async () => {
   await assert.rejects(
     createReturnRequest({ db: makeDb(), uid: "customer-1", body, idempotencyKey: "bad" }),
     (error) => error instanceof HttpError && error.status === 400,
+  );
+});
+
+test("separate return requests cannot claim the same purchased units twice", async () => {
+  const db = makeDb();
+  await createReturnRequest({ db, uid: "customer-1", body, idempotencyKey: "return-request-006" });
+  await assert.rejects(
+    createReturnRequest({ db, uid: "customer-1", body, idempotencyKey: "return-request-007" }),
+    (error) => error instanceof HttpError && error.status === 400,
+  );
+});
+
+test("an idempotency key cannot be reused for a different return payload", async () => {
+  const db = makeDb();
+  await createReturnRequest({ db, uid: "customer-1", body, idempotencyKey: "return-request-008" });
+  await assert.rejects(
+    createReturnRequest({ db, uid: "customer-1", body: { ...body, reason: "changed_mind" }, idempotencyKey: "return-request-008" }),
+    (error) => error instanceof HttpError && error.status === 409,
   );
 });

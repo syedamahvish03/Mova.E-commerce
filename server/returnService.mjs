@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { HttpError } from "./orderService.mjs";
 
 const RETURN_REASONS = new Set([
@@ -55,12 +55,20 @@ export async function createReturnRequest({ db, uid, body, idempotencyKey }) {
   const globalOrderRef = db.doc(`orders/${input.orderId}`);
   const customerOrderRef = db.doc(`users/${uid}/orders/${input.orderId}`);
   const requestId = randomUUID();
+  const requestHash = createHash("sha256").update(JSON.stringify(input)).digest("hex");
+  const claimRefs = input.items.map((item) => {
+    const key = createHash("sha256").update(`${input.orderId}|${item.productId}|${item.size}`).digest("hex");
+    return db.doc(`users/${uid}/returnClaims/${key}`);
+  });
   const globalRequestRef = db.doc(`returnRequests/${requestId}`);
   const customerRequestRef = db.doc(`users/${uid}/returnRequests/${requestId}`);
 
   return db.runTransaction(async (transaction) => {
     const existingKey = await transaction.get(idempotencyRef);
     if (existingKey.exists) {
+      if (existingKey.data().requestHash !== requestHash) {
+        throw new HttpError(409, "This Idempotency-Key was already used for a different return request.");
+      }
       const existingRef = db.doc(`users/${uid}/returnRequests/${existingKey.data().requestId}`);
       const existing = await transaction.get(existingRef);
       if (existing.exists) return { ...existing.data(), reused: true };
@@ -83,13 +91,15 @@ export async function createReturnRequest({ db, uid, body, idempotencyKey }) {
       throw new HttpError(409, "A return request can be submitted after the order is marked delivered.");
     }
 
+    const claimSnapshots = await Promise.all(claimRefs.map((ref) => transaction.get(ref)));
     const orderItems = Array.isArray(order.items) ? order.items : [];
-    const requestedItems = input.items.map((requested) => {
+    const requestedItems = input.items.map((requested, index) => {
       const purchased = orderItems.find((item) =>
         String(item.productId) === requested.productId && String(item.size) === requested.size
       );
       const purchasedQty = Number(purchased?.qty ?? purchased?.quantity ?? 0);
-      if (!purchased || !Number.isInteger(purchasedQty) || requested.quantity > purchasedQty) {
+      const alreadyRequested = Number(claimSnapshots[index].data()?.quantity ?? 0);
+      if (!purchased || !Number.isInteger(purchasedQty) || !Number.isInteger(alreadyRequested) || alreadyRequested < 0 || requested.quantity > purchasedQty - alreadyRequested) {
         throw new HttpError(400, "A selected return quantity does not match the delivered order.");
       }
       return {
@@ -115,9 +125,21 @@ export async function createReturnRequest({ db, uid, body, idempotencyKey }) {
       createdAt: now,
       updatedAt: now,
     };
+    requestedItems.forEach((item, index) => {
+      const alreadyRequested = Number(claimSnapshots[index].data()?.quantity ?? 0);
+      const claim = {
+        orderId: input.orderId,
+        productId: item.productId,
+        size: item.size,
+        quantity: alreadyRequested + item.quantity,
+        updatedAt: now,
+      };
+      if (claimSnapshots[index].exists) transaction.update(claimRefs[index], claim);
+      else transaction.create(claimRefs[index], claim);
+    });
     transaction.create(globalRequestRef, record);
     transaction.create(customerRequestRef, record);
-    transaction.create(idempotencyRef, { requestId, createdAt: now });
+    transaction.create(idempotencyRef, { requestId, requestHash, createdAt: now });
     return record;
   });
 }
