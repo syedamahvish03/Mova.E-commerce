@@ -67,7 +67,9 @@ jobs:
         run: npm run test:shipping-service
       - name: Test Razorpay payment adapter
         run: npm run test:payment-service
-      - name: Test Razorpay checkout session and signature verification\n        run: npm run test:payment-checkout\n      - name: Test Razorpay payment webhook reconciliation
+      - name: Test Razorpay checkout session and signature verification
+        run: npm run test:payment-checkout
+      - name: Test Razorpay payment webhook reconciliation
         run: npm run test:payment-webhook
       - name: Test customer return-request workflow
         run: npm run test:returns

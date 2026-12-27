@@ -109,7 +109,7 @@ export async function getShiprocketInternationalCourierRates({
     throw new Error("Choose a valid international destination country.");
   }
   const pickupPostcode = required("SHIPROCKET_PICKUP_POSTCODE");
-  if (!/^\\d{6}$/.test(pickupPostcode)) throw new Error("Shiprocket pickup postcode must be six digits.");
+  if (!/^\d{6}$/.test(pickupPostcode)) throw new Error("Shiprocket pickup postcode must be six digits.");
   const weightKg = positiveNumber(weightGrams, "Packed parcel weight") / 1000;
   const token = await getToken(fetchImpl);
   const query = new URLSearchParams({
