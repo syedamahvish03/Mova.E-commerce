@@ -98,7 +98,8 @@ test("invalid reasons and missing idempotency keys are rejected", async () => {
 
 test("separate return requests cannot claim the same purchased units twice", async () => {
   const db = makeDb();
-  await createReturnRequest({ db, uid: "customer-1", body, idempotencyKey: "return-request-006" });
+  const fullReturn = { ...body, items: [{ productId: "p01", size: "42", quantity: 2 }] };
+  await createReturnRequest({ db, uid: "customer-1", body: fullReturn, idempotencyKey: "return-request-006" });
   await assert.rejects(
     createReturnRequest({ db, uid: "customer-1", body, idempotencyKey: "return-request-007" }),
     (error) => error instanceof HttpError && error.status === 400,
