@@ -17,6 +17,8 @@ import { createImageKitUploadAuth } from "./mediaService.mjs";
 import { getShiprocketCourierRates } from "./shiprocketService.mjs";
 import { createIndiaTaxInclusivePreview } from "./indiaTaxService.mjs";
 import { getProviderReadiness } from "./readinessService.mjs";
+import { reconcileRazorpayCapturedEvent } from "./paymentWebhookService.mjs";
+import { verifyRazorpayWebhookSignature } from "./razorpayService.mjs";
 
 function initializeFirebaseAdmin() {
   const raw = process.env.FIREBASE_SERVICE_ACCOUNT_JSON;
@@ -68,7 +70,7 @@ app.use(cors({
   methods: ["GET", "POST", "PATCH", "OPTIONS"],
   allowedHeaders: ["Authorization", "Content-Type", "Idempotency-Key"],
 }));
-app.use(express.json({ limit: "32kb" }));
+// Razorpay signs the exact raw request bytes; mount this before JSON parsing.\napp.post("/api/payments/razorpay/webhook", express.raw({ type: "application/json", limit: "128kb" }), async (req, res, next) => {\n  try {\n    const signature = String(req.headers["x-razorpay-signature"] ?? "");\n    if (!verifyRazorpayWebhookSignature({ rawBody: req.body, signature })) {\n      return res.status(401).json({ error: "Invalid payment webhook signature." });\n    }\n    const eventId = String(req.headers["x-razorpay-event-id"] ?? "");\n    let event;\n    try { event = JSON.parse(req.body.toString("utf8")); }\n    catch { throw new HttpError(400, "Invalid payment webhook payload."); }\n    const result = await reconcileRazorpayCapturedEvent({ db, event, eventId });\n    return res.json(result);\n  } catch (error) { return next(error); }\n});\n\napp.use(express.json({ limit: "32kb" }));
 app.use(rateLimit({
   windowMs: 15 * 60 * 1000,
   limit: 120,

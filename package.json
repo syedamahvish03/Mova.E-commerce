@@ -24,7 +24,8 @@
     "test:catalog": "node --test scripts/test-catalog-service.mjs",
     "audit:firestore": "tsx scripts/audit-firestore.ts",
     "test:firestore-audit": "node --import tsx --test scripts/test-firestore-audit.mjs",
-    "test:provider-readiness": "node --test scripts/test-provider-readiness.mjs"
+    "test:provider-readiness": "node --test scripts/test-provider-readiness.mjs",
+    "test:payment-webhook": "node --test scripts/test-payment-webhook.mjs"
   },
   "dependencies": {
     "clsx": "2.1.1",
