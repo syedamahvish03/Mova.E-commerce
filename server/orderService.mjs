@@ -291,7 +291,7 @@ export function validateCheckoutInput(body) {
     stateCode: String(address?.stateCode ?? "").trim(),
     phone: String(address?.phone ?? "").trim(),
   };
-  if (Object.values(shippingAddress).some((value) => !value)) {
+  if (["firstName", "lastName", "street", "city", "postal", "country", "phone"].some((field) => !shippingAddress[field])) {
     throw new HttpError(400, "Complete every required shipping-address field.");
   }
   const fieldLimits = {
