@@ -21,7 +21,9 @@
     "test:shipping-service": "node --test scripts/test-shiprocket-service.mjs",
     "test:payment-service": "node --test scripts/test-razorpay-service.mjs",
     "test:india-tax": "node --test scripts/test-india-tax-service.mjs",
-    "test:catalog": "node --test scripts/test-catalog-service.mjs"
+    "test:catalog": "node --test scripts/test-catalog-service.mjs",
+    "audit:firestore": "tsx scripts/audit-firestore.ts",
+    "test:firestore-audit": "node --import tsx --test scripts/test-firestore-audit.mjs"
   },
   "dependencies": {
     "clsx": "2.1.1",

@@ -49,6 +49,8 @@ jobs:
           fi
       - name: Type-check Firebase scripts
         run: npm run check:scripts
+      - name: Test safe Firestore audit summary
+        run: npm run test:firestore-audit
       - name: Type-check the complete storefront
         run: npm run check:types
       - name: Test live catalogue data contract
