@@ -143,3 +143,46 @@ export async function createReturnRequest({ db, uid, body, idempotencyKey }) {
     return record;
   });
 }
+
+
+/** Brand-admin return decision. Refunds and carrier labels are deliberately separate. */
+export async function reviewReturnRequest({ db, requestId, status, actorUid }) {
+  if (!/^[A-Za-z0-9_-]{1,100}$/.test(String(requestId ?? ""))) {
+    throw new HttpError(400, "Invalid return request ID.");
+  }
+  const transitions = {
+    requested: new Set(["approved", "rejected"]),
+    approved: new Set(["received"]),
+    rejected: new Set(),
+    received: new Set(),
+  };
+  if (!["approved", "rejected", "received"].includes(status)) {
+    throw new HttpError(400, "Choose an allowed return review status.");
+  }
+  const globalRef = db.doc(`returnRequests/${requestId}`);
+  return db.runTransaction(async (transaction) => {
+    const snapshot = await transaction.get(globalRef);
+    if (!snapshot.exists) throw new HttpError(404, "Return request not found.");
+    const request = snapshot.data();
+    const uid = String(request.customerUid ?? "");
+    if (!uid) throw new HttpError(409, "Return request has no customer owner.");
+    const customerRef = db.doc(`users/${uid}/returnRequests/${requestId}`);
+    const customerSnapshot = await transaction.get(customerRef);
+    if (!customerSnapshot.exists) throw new HttpError(409, "Customer return record is missing.");
+    const current = String(request.status ?? "requested");
+    if (current === status) return { ...request, id: requestId, unchanged: true };
+    if (!transitions[current]?.has(status)) {
+      throw new HttpError(409, `Return request cannot move from ${current} to ${status}.`);
+    }
+    const now = new Date().toISOString();
+    const event = { id: randomUUID(), from: current, to: status, actorUid: String(actorUid), at: now };
+    const patch = { status, updatedAt: now, reviewHistory: [...(Array.isArray(request.reviewHistory) ? request.reviewHistory : []), event] };
+    transaction.update(globalRef, patch);
+    transaction.update(customerRef, patch);
+    transaction.create(db.doc(`auditEvents/${event.id}`), {
+      type: "return.status_changed", requestId, orderId: request.orderId,
+      customerUid: uid, ...event,
+    });
+    return { ...request, ...patch, id: requestId };
+  });
+}

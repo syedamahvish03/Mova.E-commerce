@@ -109,3 +109,11 @@ Do not set `LIVE_ORDERS_ENABLED=true` until all of the following are complete:
 5. Each international destination's seller-side tax obligations, DAP/DDP terms, customs declarations and return process are confirmed.
 6. Public shipping, cancellation, returns/refunds, privacy and terms pages accurately describe the actual operation.
 7. End-to-end test orders, failed payments, duplicate requests, cancellations, returns and stock reconciliation pass in a non-production environment.
+
+
+## COD courier verification and return moderation
+
+- `POST /api/shipping/india/cod-rates` checks Shiprocket serviceability with the COD flag set, using measured packed parcel data. It is a quote only: it does not create a shipment or activate COD checkout.
+- `GET /api/admin/returns` lists recent return requests for brand-admin review.
+- `PATCH /api/admin/returns/:requestId/status` supports requested → approved/rejected and approved → received. Every decision is mirrored to the customer record and audited. Refunds and return-label creation are intentionally not exposed as status actions until a real provider operation is implemented and verified.
+- Shiprocket's published international serviceability API requires an Advanced or Pro account. Under MOVA's ₹0 policy, the international rate API must remain unavailable unless the owner later explicitly approves a qualifying plan; no guessed fixed international rates are permitted.

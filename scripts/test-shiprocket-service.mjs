@@ -58,3 +58,25 @@ test("Shiprocket rejects API authentication and serviceability failures", async 
     fetchImpl: async () => ({ ok: false, json: async () => ({ message: "Unauthorized" }) }),
   }), /Unauthorized/);
 });
+
+
+test("Shiprocket COD quote explicitly sends cod=1 to serviceability", async () => {
+  process.env.SHIPROCKET_API_EMAIL = "api@example.test";
+  process.env.SHIPROCKET_API_PASSWORD = "test-secret";
+  process.env.SHIPROCKET_PICKUP_POSTCODE = "500001";
+  resetShiprocketTokenCacheForTests();
+  const calls = [];
+  const fetchImpl = async (url, options = {}) => {
+    calls.push({ url: String(url), options });
+    if (String(url).endsWith("/auth/login")) return { ok: true, json: async () => ({ token: "b".repeat(40) }) };
+    return { ok: true, json: async () => ({ data: { available_courier_companies: [
+      { courier_company_id: 44, courier_name: "COD Courier", rate: 105, estimated_delivery_days: 4 },
+    ] } }) };
+  };
+  const result = await getShiprocketCourierRates({
+    deliveryPostcode: "500002", weightGrams: 900, lengthCm: 30, widthCm: 20, heightCm: 12,
+    cod: true, fetchImpl,
+  });
+  assert.equal(new URL(calls[1].url).searchParams.get("cod"), "1");
+  assert.equal(result[0].courierName, "COD Courier");
+});

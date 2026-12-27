@@ -12,7 +12,7 @@ export function getProviderReadiness(env = process.env, commerceConfig = null) {
   const shiprocket = {
     credentialsPresent: present(env, "SHIPROCKET_API_EMAIL") && present(env, "SHIPROCKET_API_PASSWORD"),
     pickupPostcodeConfigured: /^\d{6}$/.test(String(env.SHIPROCKET_PICKUP_POSTCODE ?? "").trim()),
-    internationalRatesImplemented: false,
+    internationalRatesImplemented: false,\n    internationalRatesBlockedByPlan: "Shiprocket international courier serviceability requires an Advanced or Pro plan; MOVA must not activate a paid plan under the current zero-spend policy.",
     shipmentCreationEnabled: false,
     codFulfilmentEnabled: false,
     note: "Credentials and pickup details must be tested against the carrier account before fulfilment is enabled.",

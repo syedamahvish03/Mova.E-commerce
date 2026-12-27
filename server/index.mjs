@@ -19,7 +19,7 @@ import { createIndiaTaxInclusivePreview } from "./indiaTaxService.mjs";
 import { getProviderReadiness } from "./readinessService.mjs";
 import { reconcileRazorpayCapturedEvent } from "./paymentWebhookService.mjs";
 import { verifyRazorpayWebhookSignature } from "./razorpayService.mjs";
-import { createReturnRequest } from "./returnService.mjs";
+import { createReturnRequest, reviewReturnRequest } from "./returnService.mjs";
 
 function initializeFirebaseAdmin() {
   const raw = process.env.FIREBASE_SERVICE_ACCOUNT_JSON;
@@ -250,6 +250,43 @@ app.post("/api/shipping/india/rates", checkoutLimiter, authenticate, requireCust
   }
 });
 
+app.post("/api/shipping/india/cod-rates", checkoutLimiter, authenticate, requireCustomer, async (req, res, next) => {
+  try {
+    const postcode = String(req.body?.deliveryPostcode ?? "").trim();
+    if (!/^\\d{6}$/.test(postcode)) throw new HttpError(400, "Enter a valid six-digit Indian delivery postcode.");
+    const items = req.body?.items;
+    if (!Array.isArray(items) || items.length < 1 || items.length > 10) throw new HttpError(400, "COD rate quotes support 1 to 10 shoe boxes.");
+    const quantities = items.map((item) => ({ productId: String(item?.productId ?? ""), quantity: Number(item?.quantity) }));
+    if (quantities.some((item) => !/^[A-Za-z0-9_-]{1,100}$/.test(item.productId) || !Number.isInteger(item.quantity) || item.quantity < 1 || item.quantity > 10) || quantities.reduce((sum, item) => sum + item.quantity, 0) > 10) {
+      throw new HttpError(400, "Each COD parcel needs a valid product and quantity; a maximum of 10 parcels can be quoted.");
+    }
+    const ids = [...new Set(quantities.map((item) => item.productId))];
+    const snapshots = await Promise.all(ids.map((id) => db.collection("products").doc(id).get()));
+    const products = new Map();
+    snapshots.forEach((snapshot, index) => { if (snapshot.exists) products.set(ids[index], snapshot.data()); });
+    const parcels = [];
+    for (const item of quantities) {
+      const product = products.get(item.productId);
+      if (!product || product.status !== "published") throw new HttpError(409, "A selected product is no longer available.");
+      const dimensions = [product.packedWeightGrams, product.packedLengthCm, product.packedWidthCm, product.packedHeightCm];
+      if (dimensions.some((value) => !Number.isFinite(Number(value)) || Number(value) <= 0)) throw new HttpError(409, "Measured packed-box weight and dimensions are required before a COD courier quote.");
+      for (let unit = 0; unit < item.quantity; unit += 1) {
+        const couriers = await getShiprocketCourierRates({
+          deliveryPostcode: postcode, weightGrams: product.packedWeightGrams,
+          lengthCm: product.packedLengthCm, widthCm: product.packedWidthCm,
+          heightCm: product.packedHeightCm, cod: true,
+        });
+        parcels.push({ productId: item.productId, productName: String(product.name ?? "MOVA footwear"), couriers });
+      }
+    }
+    if (parcels.some((parcel) => parcel.couriers.length === 0)) throw new HttpError(409, "Shiprocket has no COD courier available for one or more parcels to this postcode.");
+    return res.json({ country: "IN", currency: "INR", cod: true, parcelCount: parcels.length, parcels });
+  } catch (error) {
+    if (error instanceof HttpError) return next(error);
+    return next(new HttpError(503, "Live COD courier availability is unavailable. Verify Shiprocket API credentials, pickup postcode and parcel measurements."));
+  }
+});
+
 app.post("/api/returns", checkoutLimiter, authenticate, requireCustomer, async (req, res, next) => {
   try {
     const result = await createReturnRequest({
@@ -277,6 +314,23 @@ app.post("/api/orders", checkoutLimiter, authenticate, requireCustomer, async (r
   } catch (error) {
     return next(error);
   }
+});
+
+app.get("/api/admin/returns", authenticate, requireBrandAdmin, async (_req, res, next) => {
+  try {
+    const snapshot = await db.collection("returnRequests").orderBy("createdAt", "desc").limit(100).get();
+    return res.json({ requests: snapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() })) });
+  } catch (error) { return next(error); }
+});
+
+app.patch("/api/admin/returns/:requestId/status", authenticate, requireBrandAdmin, async (req, res, next) => {
+  try {
+    const result = await reviewReturnRequest({
+      db, requestId: String(req.params.requestId),
+      status: String(req.body?.status ?? ""), actorUid: req.identity.uid,
+    });
+    return res.json(result);
+  } catch (error) { return next(error); }
 });
 
 app.get("/api/admin/orders", authenticate, requireBrandAdmin, async (_req, res, next) => {

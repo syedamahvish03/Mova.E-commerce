@@ -97,7 +97,7 @@ service cloud.firestore {
       }
     }
 
-    // Operational records are private to the brand admin.
+    match /returnRequests/{requestId} {\n      allow read: if isBrandAdmin();\n      allow create, update, delete: if false;\n    }\n\n    // Operational records are private to the brand admin.
     match /adminSettings/{documentId} {
       allow read, write: if isBrandAdmin();
     }

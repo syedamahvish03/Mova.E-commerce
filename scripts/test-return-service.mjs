@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { createReturnRequest } from "../server/returnService.mjs";
+import { createReturnRequest, reviewReturnRequest } from "../server/returnService.mjs";
 import { HttpError } from "../server/orderService.mjs";
 
 class FakeFirestore {
@@ -112,5 +112,30 @@ test("an idempotency key cannot be reused for a different return payload", async
   await assert.rejects(
     createReturnRequest({ db, uid: "customer-1", body: { ...body, reason: "changed_mind" }, idempotencyKey: "return-request-008" }),
     (error) => error instanceof HttpError && error.status === 409,
+  );
+});
+
+
+test("brand-admin can approve and receive a return with an audit trail", async () => {
+  const db = makeDb();
+  const request = await createReturnRequest({ db, uid: "customer-1", body, idempotencyKey: "return-review-001" });
+  const approved = await reviewReturnRequest({ db, requestId: request.id, status: "approved", actorUid: "brand-admin-1" });
+  assert.equal(approved.status, "approved");
+  assert.equal(db.store.get(`users/customer-1/returnRequests/${request.id}`).status, "approved");
+  const received = await reviewReturnRequest({ db, requestId: request.id, status: "received", actorUid: "brand-admin-1" });
+  assert.equal(received.status, "received");
+  assert.equal([...db.store.values()].filter((value) => value.type === "return.status_changed").length, 2);
+});
+
+test("return review rejects invalid transitions and cannot mark a refund without a provider reconciliation", async () => {
+  const db = makeDb();
+  const request = await createReturnRequest({ db, uid: "customer-1", body, idempotencyKey: "return-review-002" });
+  await assert.rejects(
+    reviewReturnRequest({ db, requestId: request.id, status: "received", actorUid: "brand-admin-1" }),
+    (error) => error instanceof HttpError && error.status === 409,
+  );
+  await assert.rejects(
+    reviewReturnRequest({ db, requestId: request.id, status: "refunded", actorUid: "brand-admin-1" }),
+    (error) => error instanceof HttpError && error.status === 400,
   );
 });
